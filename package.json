@@ -1,0 +1,9 @@
+{
+  "name": "coincub-junior-visual-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local browser-based visual prototype for CoinCub Junior",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

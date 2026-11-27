@@ -1,0 +1,54 @@
+# CoinCub Junior visual prototype
+
+This is a local, browser-based design prototype for understanding the 15 screens and core flows described in the CoinCub Junior prototype brief.
+
+It is **not** the production Android app. It has no backend, real authentication, payment connection, analytics or real data.
+
+## Run locally
+
+1. Open a terminal in this folder.
+2. Run:
+
+   ```text
+   npm start
+   ```
+
+3. Open:
+
+   ```text
+   http://localhost:4317
+   ```
+
+No package installation is required.
+
+## Included
+
+- All 8 parent screens
+- All 7 child screens
+- Parent and child navigation
+- Mock top-up interaction
+- Task completion and approval
+- Jar controls and mock transfer approval
+- Savings goal, giving and money-tip interactions
+- Responsive phone preview
+
+## Important design note
+
+The supplied CoinCub Junior logo is used without redrawing, recolouring, stretching or cropping it. The mobile welcome screen uses the background-free version at `assets/coincub-logo-transparent.png`.
+
+The character artwork under `assets/characters` was generated specifically as original concept art for this prototype. It must still be reviewed and approved by the client before production use.
+
+The current client-selected palette is applied to parent and child screens:
+
+- Primary teal `#079A8E`
+- Dark teal `#05786F`
+- Mint `#A9E5D2`
+- Warm yellow `#FFCB6B`
+- Soft coral `#FFDede`
+- Pale blue background `#F1F4FF`
+- Dark navy text `#17213A`
+
+Typography follows the build brief and is bundled for offline use:
+
+- Poppins SemiBold/Bold for titles, numbers and buttons
+- Nunito Regular/Bold for body text

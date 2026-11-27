@@ -1,0 +1,15 @@
+# Dependencies and deployment metadata
+node_modules/
+.vercel/
+
+# Confidential project documents and local design references
+*.pdf
+Reference ui.jpg
+Reference for color.png
+CoinCub logo.png
+Cheerful_*-removebg-preview.png
+
+# Local/editor files
+.DS_Store
+Thumbs.db
+*.log
