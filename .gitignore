@@ -1,6 +1,7 @@
 # Dependencies and deployment metadata
 node_modules/
 .vercel/
+dist/
 
 # Confidential project documents and local design references
 *.pdf
