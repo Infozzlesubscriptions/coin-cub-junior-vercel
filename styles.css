@@ -2503,32 +2503,16 @@ body {
 }
 
 .select-chevron {
-  width: 30px;
-  height: 12px;
-  flex: 0 0 30px;
-  position: relative;
+  width: 28px;
+  height: 14px;
+  flex: 0 0 28px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--teal-dark);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   transition: transform 220ms ease;
-}
-
-.select-chevron::before,
-.select-chevron::after {
-  content: "";
-  width: 17px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--teal-dark);
-  position: absolute;
-  top: 4px;
-}
-
-.select-chevron::before {
-  left: 0;
-  transform: rotate(24deg);
-}
-
-.select-chevron::after {
-  right: 0;
-  transform: rotate(-24deg);
 }
 
 .custom-select.open .select-chevron {

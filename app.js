@@ -170,7 +170,9 @@ function customSelect(id, options, label) {
         aria-expanded="${isOpen}"
       >
         <span>${selected.label}</span>
-        <span class="select-chevron" aria-hidden="true"></span>
+        <svg class="select-chevron" viewBox="0 0 28 14" aria-hidden="true">
+          <path d="M1 2 L14 12 L27 2"></path>
+        </svg>
       </button>
       <div class="select-menu-shell" aria-hidden="${!isOpen}" ${isOpen ? "" : "inert"}>
         <div class="select-menu-clip">
