@@ -203,7 +203,7 @@ function P1() {
         <label><span class="label">Phone or email</span><input class="input" value="0700 000 000" /></label>
         <label><span class="label">4-digit parent PIN</span><input class="input" type="password" value="1234" maxlength="4" /></label>
         <button class="button full" data-go="P2">Create demo account</button>
-        <div class="button-grid">
+        <div class="button-grid auth-actions">
           <button class="button outline" data-go="P3">Log in</button>
           <button class="button secondary" data-go="P3">Use demo family</button>
         </div>

@@ -2461,3 +2461,16 @@ body {
 .child-mode .jar-balance-card .muted {
   color: rgba(255, 255, 255, 0.92);
 }
+
+.auth-actions .button {
+  min-height: 43px;
+  padding: 7px 8px;
+  font-size: 13px;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 var(--teal-dark);
+}
+
+.auth-actions .button.outline {
+  box-shadow: 0 4px 0 rgba(8, 120, 111, 0.2);
+}
