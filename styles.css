@@ -2479,7 +2479,6 @@ body {
   min-height: 58px;
   display: grid;
   place-items: center;
-  position: relative;
 }
 
 .amount-value {
@@ -2487,32 +2486,4 @@ body {
   display: block;
   color: var(--white);
   text-align: center;
-}
-
-.stepper-controls {
-  width: 28px;
-  display: grid;
-  gap: 3px;
-  position: absolute;
-  top: 50%;
-  right: 7px;
-  transform: translateY(-50%);
-}
-
-.stepper-button {
-  width: 28px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  color: var(--teal-dark);
-  background: rgba(255, 255, 255, 0.94);
-  font-size: 11px;
-  line-height: 1;
-}
-
-.stepper-button:hover {
-  background: var(--white);
 }
