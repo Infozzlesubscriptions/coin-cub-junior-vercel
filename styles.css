@@ -2455,3 +2455,9 @@ body {
 .child-mode .screen > .screen-title + .screen-subtitle {
   color: var(--white);
 }
+
+.child-mode .hero-balance .muted,
+.child-mode .balance-card .muted,
+.child-mode .jar-balance-card .muted {
+  color: rgba(255, 255, 255, 0.92);
+}
