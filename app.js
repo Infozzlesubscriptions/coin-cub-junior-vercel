@@ -43,6 +43,16 @@ const state = {
   previewMode: "parent",
   selectedChild: "Amani",
   selectedAvatar: "lion",
+  openSelect: null,
+  selections: {
+    topupChild: "Amani",
+    taskJar: "Save",
+    taskChild: "Amani",
+    taskRepeat: "Weekly",
+    language: "English",
+    moveFrom: "Save",
+    moveTo: "Wishlist"
+  },
   pinLength: 0,
   addMoneyAmount: 1000,
   paymentMethod: "M-Pesa",
@@ -135,7 +145,55 @@ function isChildScreen(code) {
 function navigate(code) {
   state.current = code;
   state.previewMode = isChildScreen(code) ? "child" : "parent";
+  state.openSelect = null;
   render();
+}
+
+function customSelect(id, options, label) {
+  const normalizedOptions = options.map((option) =>
+    typeof option === "string" ? { value: option, label: option, disabled: false } : option
+  );
+  const selected =
+    normalizedOptions.find((option) => option.value === state.selections[id]) ||
+    normalizedOptions.find((option) => !option.disabled);
+  const isOpen = state.openSelect === id;
+
+  return `
+    <div class="custom-select ${isOpen ? "open" : ""}">
+      <button
+        class="select-trigger"
+        type="button"
+        data-action="toggle-select"
+        data-select-id="${id}"
+        aria-label="${label}"
+        aria-haspopup="listbox"
+        aria-expanded="${isOpen}"
+      >
+        <span>${selected.label}</span>
+        <span class="select-chevron" aria-hidden="true">⌄</span>
+      </button>
+      ${
+        isOpen
+          ? `<div class="select-menu" role="listbox" aria-label="${label}">
+              ${normalizedOptions
+                .map(
+                  (option) => `
+                    <button
+                      class="select-option ${option.value === selected.value ? "selected" : ""}"
+                      type="button"
+                      role="option"
+                      aria-selected="${option.value === selected.value}"
+                      ${option.disabled ? "disabled" : `data-select-id="${id}" data-select-value="${option.value}"`}
+                    >
+                      <span>${option.label}</span>
+                      ${option.value === selected.value ? '<span class="select-check" aria-hidden="true">✓</span>' : ""}
+                    </button>`
+                )
+                .join("")}
+            </div>`
+          : ""
+      }
+    </div>`;
 }
 
 function parentNav(active) {
@@ -333,7 +391,7 @@ function P4() {
       <h2 class="screen-title">Add money</h2>
       <p class="screen-subtitle">Add money across the jars.</p>
       <div class="stack">
-        <label><span class="label">For</span><select class="select"><option>Amani</option><option>Baraka</option></select></label>
+        <div><span class="label">For</span>${customSelect("topupChild", ["Amani", "Baraka"], "Choose child")}</div>
         <div class="hero-balance">
           <span class="eyebrow">Amount</span>
           <div class="amount-stepper" aria-label="Top-up amount">
@@ -430,11 +488,11 @@ function P6() {
         <label><span class="label">Optional note</span><textarea class="textarea">Help set the table before dinner.</textarea></label>
         <div class="field-grid">
           <label><span class="label">Reward</span><input class="input" value="50" type="number" /></label>
-          <label><span class="label">Into jar</span><select class="select"><option>Save</option><option>Spend</option><option>Give</option><option>Wishlist</option></select></label>
+          <div><span class="label">Into jar</span>${customSelect("taskJar", ["Save", "Spend", "Give", "Wishlist"], "Choose reward jar")}</div>
         </div>
         <div class="field-grid">
-          <label><span class="label">For</span><select class="select"><option>Amani</option><option>Baraka</option><option>All children</option></select></label>
-          <label><span class="label">Repeat</span><select class="select"><option>Weekly</option><option>Once</option><option>Daily</option></select></label>
+          <div><span class="label">For</span>${customSelect("taskChild", ["Amani", "Baraka", "All children"], "Choose child")}</div>
+          <div><span class="label">Repeat</span>${customSelect("taskRepeat", ["Weekly", "Once", "Daily"], "Choose repeat schedule")}</div>
         </div>
         <div><span class="label">Quick ideas</span><div class="chips"><button class="chip">Reading</button><button class="chip">Homework</button><button class="chip">Tidy room</button></div></div>
         <button class="button full" data-action="save-task">Save task</button>
@@ -487,7 +545,14 @@ function P8() {
           <div class="row between" style="margin:5px 0 10px"><strong>KSh 200 · Friday</strong><span class="badge">Scheduled</span></div>
           <button class="button small full">Run pocket money now</button>
         </div>
-        <label><span class="label">Language</span><select class="select"><option>English</option><option disabled>Kiswahili · coming later</option></select></label>
+        <div><span class="label">Language</span>${customSelect(
+          "language",
+          [
+            "English",
+            { value: "Kiswahili", label: "Kiswahili · coming later", disabled: true }
+          ],
+          "Choose language"
+        )}</div>
         <div class="status info">Try talking about one money choice together each week.</div>
         <div class="button-grid compact-actions">
           <button class="button danger" data-action="reset-family">Reset data</button>
@@ -716,8 +781,8 @@ function K7() {
         <div class="card stack">
           <span class="eyebrow">Move money</span>
           <div class="field-grid">
-            <label><span class="label">From</span><select class="select"><option>Save</option></select></label>
-            <label><span class="label">To</span><select class="select"><option>Wishlist</option><option>Spend</option><option>Give</option></select></label>
+            <div><span class="label">From</span>${customSelect("moveFrom", ["Save"], "Choose source jar")}</div>
+            <div><span class="label">To</span>${customSelect("moveTo", ["Wishlist", "Spend", "Give"], "Choose destination jar")}</div>
           </div>
           <label><span class="label">Amount</span><input class="input" type="number" value="50" /></label>
           <button class="button full" data-action="request-move">${state.saveApproval ? "Ask a parent to move it" : "Move KSh 50"}</button>
@@ -807,6 +872,14 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  const selectOption = event.target.closest("[data-select-value]");
+  if (selectOption) {
+    state.selections[selectOption.dataset.selectId] = selectOption.dataset.selectValue;
+    state.openSelect = null;
+    render();
+    return;
+  }
+
   const amount = event.target.closest("[data-amount]");
   if (amount) {
     state.addMoneyAmount = Number(amount.dataset.amount);
@@ -852,6 +925,21 @@ app.addEventListener("click", (event) => {
 
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
+
+  if (action === "toggle-select") {
+    const selectId = event.target.closest("[data-select-id]").dataset.selectId;
+    state.openSelect = state.openSelect === selectId ? null : selectId;
+    render();
+    if (state.openSelect) {
+      window.requestAnimationFrame(() => {
+        app.querySelector(`[data-select-id="${selectId}"]`)?.scrollIntoView({
+          block: "nearest",
+          behavior: "smooth"
+        });
+      });
+    }
+    return;
+  }
 
   if (action === "pay") {
     if (state.paymentState === "success") {
@@ -907,6 +995,16 @@ app.addEventListener("click", (event) => {
     state.goalReached = false;
     state.selectedChild = "Amani";
     state.selectedAvatar = "lion";
+    state.openSelect = null;
+    state.selections = {
+      topupChild: "Amani",
+      taskJar: "Save",
+      taskChild: "Amani",
+      taskRepeat: "Weekly",
+      language: "English",
+      moveFrom: "Save",
+      moveTo: "Wishlist"
+    };
     state.resetMessage = true;
     render();
   }
