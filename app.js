@@ -480,7 +480,7 @@ function P8() {
         </div>
         <label><span class="label">Language</span><select class="select"><option>English</option><option disabled>Kiswahili · coming later</option></select></label>
         <div class="status info">Try talking about one money choice together each week.</div>
-        <div class="button-grid">
+        <div class="button-grid compact-actions">
           <button class="button danger" data-action="reset-demo">Reset demo data</button>
           <button class="button outline" data-go="P1">Log out</button>
         </div>
