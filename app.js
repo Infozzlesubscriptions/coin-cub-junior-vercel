@@ -336,7 +336,13 @@ function P4() {
         <label><span class="label">For</span><select class="select"><option>Amani</option><option>Baraka</option></select></label>
         <div class="hero-balance">
           <span class="eyebrow">Amount</span>
-          <label><input id="moneyAmount" class="input amount" style="text-align:center;border:0" type="number" value="${state.addMoneyAmount}" /></label>
+          <div class="amount-stepper" aria-label="Top-up amount">
+            <span class="amount amount-value" aria-live="polite">${state.addMoneyAmount.toLocaleString()}</span>
+            <span class="stepper-controls">
+              <button class="stepper-button" data-action="money-up" aria-label="Increase amount by 100">▲</button>
+              <button class="stepper-button" data-action="money-down" aria-label="Decrease amount by 100">▼</button>
+            </span>
+          </div>
           <div class="chips" style="justify-content:center;margin-top:6px">
             ${[100, 500, 1000]
               .map(
@@ -841,6 +847,20 @@ app.addEventListener("click", (event) => {
 
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
+
+  if (action === "money-up") {
+    state.addMoneyAmount += 100;
+    state.paymentState = "idle";
+    render();
+    return;
+  }
+
+  if (action === "money-down") {
+    state.addMoneyAmount = Math.max(0, state.addMoneyAmount - 100);
+    state.paymentState = "idle";
+    render();
+    return;
+  }
 
   if (action === "pay") {
     if (state.paymentState === "success") {
