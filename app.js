@@ -253,7 +253,7 @@ function P2() {
 function childSummary(name, age, emoji, amount, waiting) {
   const avatar = avatarForChild(name);
   return `
-    <button class="card row start" style="width:100%;text-align:left;border:0" data-go="P5">
+    <button class="card child-summary child-${name.toLowerCase()} row start" style="width:100%;text-align:left;border:0" data-go="P5">
       <span class="avatar character-avatar"><img src="${avatar.src}" alt="" /></span>
       <span class="grow">
         <span class="row between"><strong>${name} (${age})</strong><span class="amount small">${formatMoney(amount)}</span></span>
@@ -272,7 +272,7 @@ function P3() {
   const waiting = (state.taskWaiting && !state.taskApproved ? 1 : 0) + (state.saveApproval ? 1 : 0);
   return phoneShell(
     `<section class="screen with-nav">
-      <div class="row between" style="margin-bottom:12px">
+      <div class="row between dashboard-heading">
         <div>
           <span class="eyebrow">Family overview</span>
           <h2 class="screen-title" style="text-align:left;margin:0">Hi, Grace 👋</h2>
@@ -289,7 +289,7 @@ function P3() {
         <button class="button outline full" data-go="K1">Switch to child →</button>
         ${
           state.saveApproval
-            ? `<div class="card">
+            ? `<div class="card approval-card">
                 <div class="row between"><strong>Money move</strong><span class="badge">Approval</span></div>
                 <p class="small-copy">Amani wants to move KSh 50 from Save to Wishlist.</p>
                 <div class="button-grid">

@@ -40,13 +40,14 @@ The character artwork under `assets/characters` was generated specifically as or
 
 The current client-selected palette is applied to parent and child screens:
 
-- Primary teal `#079A8E`
-- Dark teal `#05786F`
-- Mint `#A9E5D2`
-- Warm yellow `#FFCB6B`
-- Soft coral `#FFDede`
-- Pale blue background `#F1F4FF`
-- Dark navy text `#17213A`
+- Primary teal `#0B9F94`
+- Dark teal `#08786F`
+- Mint `#A9E3D3`
+- Warm yellow `#FFCC6B`
+- Soft coral `#FFD9DC`
+- Lime accent `#B9EF59`
+- Pale blue background `#F2F4FF`
+- Dark navy text `#16213D`
 
 Typography follows the build brief and is bundled for offline use:
 
