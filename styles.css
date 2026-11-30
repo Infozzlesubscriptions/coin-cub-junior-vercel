@@ -360,20 +360,6 @@ button {
   background: var(--cream);
 }
 
-.demo-banner {
-  flex: 0 0 auto;
-  margin: 16px 12px 0;
-  padding: 7px 12px;
-  border-radius: 999px;
-  color: var(--gold);
-  background: var(--navy);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-align: center;
-  text-transform: uppercase;
-}
-
 .screen {
   min-height: 0;
   flex: 1;
@@ -1109,9 +1095,6 @@ button {
     display: none;
   }
 
-  .demo-banner {
-    margin-top: 8px;
-  }
 }
 
 /* Cute CoinCub direction
@@ -1188,12 +1171,6 @@ body {
     radial-gradient(circle at 92% 11%, rgba(245, 184, 46, 0.18) 0 22px, transparent 23px),
     radial-gradient(circle at 7% 42%, rgba(155, 93, 229, 0.08) 0 20px, transparent 21px),
     var(--cream);
-}
-
-.demo-banner {
-  margin: 15px 15px 0;
-  border: 2px solid rgba(245, 184, 46, 0.42);
-  box-shadow: 0 4px 0 rgba(27, 42, 74, 0.13);
 }
 
 .screen {
@@ -1754,13 +1731,6 @@ body {
     radial-gradient(circle at 91% 10%, rgba(195, 244, 91, 0.38) 0 22px, transparent 23px),
     radial-gradient(circle at 5% 40%, rgba(118, 87, 232, 0.11) 0 26px, transparent 27px),
     var(--kid-lavender);
-}
-
-.child-mode .demo-banner {
-  border-color: var(--kid-purple);
-  color: var(--white);
-  background: var(--kid-purple);
-  box-shadow: 0 4px 0 var(--kid-purple-dark);
 }
 
 .child-mode .screen-title,

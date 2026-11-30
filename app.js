@@ -202,10 +202,10 @@ function P1() {
         <label><span class="label">Full name</span><input class="input" value="Grace Wanjiku" /></label>
         <label><span class="label">Phone or email</span><input class="input" value="0700 000 000" /></label>
         <label><span class="label">4-digit parent PIN</span><input class="input" type="password" value="1234" maxlength="4" /></label>
-        <button class="button full" data-go="P2">Create demo account</button>
+        <button class="button full" data-go="P2">Create account</button>
         <div class="button-grid auth-actions">
           <button class="button outline" data-go="P3">Log in</button>
-          <button class="button secondary" data-go="P3">Use demo family</button>
+          <button class="button secondary" data-go="P3">Use family</button>
         </div>
         <div class="status warning">Use made-up details only. Nothing leaves this phone.</div>
         <div class="welcome-friends" aria-label="Friendly CoinCub animal characters">
@@ -325,13 +325,13 @@ function P4() {
   if (state.paymentState === "loading") {
     paymentContent = `<div class="status warning">Waiting for ${state.paymentMethod}<span class="loading-dots"></span></div>`;
   } else if (state.paymentState === "success") {
-    paymentContent = `<div class="celebration"><span class="emoji">🎉</span><strong>Money added!</strong><span class="small-copy">Ref DEMO-0001 · No real money moved.</span></div>`;
+    paymentContent = `<div class="celebration"><span class="emoji">🎉</span><strong>Money added!</strong><span class="small-copy">Ref CC-0001 · No real money moved.</span></div>`;
   }
 
   return phoneShell(
     `<section class="screen with-nav">
       <h2 class="screen-title">Add money</h2>
-      <p class="screen-subtitle">A pretend top-up for the demo.</p>
+      <p class="screen-subtitle">Add money across the jars.</p>
       <div class="stack">
         <label><span class="label">For</span><select class="select"><option>Amani</option><option>Baraka</option></select></label>
         <div class="hero-balance">
@@ -360,16 +360,16 @@ function P4() {
         <div class="card flat stack">
           <div class="row between">
             <strong>M-Pesa</strong>
-            <button class="toggle ${state.paymentMethod === "M-Pesa" ? "on" : ""}" data-method="M-Pesa" aria-label="Choose mock M-Pesa"></button>
+            <button class="toggle ${state.paymentMethod === "M-Pesa" ? "on" : ""}" data-method="M-Pesa" aria-label="Choose M-Pesa"></button>
           </div>
           <div class="row between">
             <strong>Bank transfer</strong>
-            <button class="toggle ${state.paymentMethod === "Bank transfer" ? "on" : ""}" data-method="Bank transfer" aria-label="Choose mock bank transfer"></button>
+            <button class="toggle ${state.paymentMethod === "Bank transfer" ? "on" : ""}" data-method="Bank transfer" aria-label="Choose bank transfer"></button>
           </div>
         </div>
         <div class="status info jar-preview"><strong>Jar preview:</strong><br />${splitPreview()}</div>
         <button class="button full" data-action="pay" ${state.paymentState === "loading" ? "disabled" : ""}>
-          ${state.paymentState === "success" ? "Add another demo top-up" : `Pay ${formatMoney(state.addMoneyAmount)} (demo)`}
+          ${state.paymentState === "success" ? "Add another top-up" : `Pay ${formatMoney(state.addMoneyAmount)}`}
         </button>
         ${paymentContent}
       </div>
@@ -484,16 +484,16 @@ function P8() {
         </div>
         <div class="card">
           <span class="eyebrow">Weekly pocket money</span>
-          <div class="row between" style="margin:5px 0 10px"><strong>KSh 200 · Friday</strong><span class="badge">Mock only</span></div>
+          <div class="row between" style="margin:5px 0 10px"><strong>KSh 200 · Friday</strong><span class="badge">Scheduled</span></div>
           <button class="button small full">Run pocket money now</button>
         </div>
         <label><span class="label">Language</span><select class="select"><option>English</option><option disabled>Kiswahili · coming later</option></select></label>
         <div class="status info">Try talking about one money choice together each week.</div>
         <div class="button-grid compact-actions">
-          <button class="button danger" data-action="reset-demo">Reset demo data</button>
+          <button class="button danger" data-action="reset-family">Reset data</button>
           <button class="button outline" data-go="P1">Log out</button>
         </div>
-        ${state.resetMessage ? `<div class="status success">Demo family restored to its original state.</div>` : ""}
+        ${state.resetMessage ? `<div class="status success">Family restored to its original state.</div>` : ""}
       </div>
     </section>`,
     parentNav("settings")
@@ -655,7 +655,7 @@ function K5() {
           <button class="chip" style="text-align:left">🏡 Help a neighbour</button>
         </div>
         <div><span class="label">How much?</span><div class="chips"><button class="chip">KSh 20</button><button class="chip active">KSh 50</button><button class="chip">KSh 100</button></div></div>
-        <button class="button full" data-action="give" ${state.jars.give < 50 ? "disabled" : ""}>Give KSh 50 (demo)</button>
+        <button class="button full" data-action="give" ${state.jars.give < 50 ? "disabled" : ""}>Give KSh 50</button>
         ${
           state.giftComplete
             ? `<div class="celebration"><span class="emoji">💜</span><strong>Asante!</strong><span class="small-copy">Giving makes your heart big.</span></div>`
@@ -894,7 +894,7 @@ app.addEventListener("click", (event) => {
     render();
   }
 
-  if (action === "reset-demo") {
+  if (action === "reset-family") {
     state.jars = { spend: 300, save: 400, give: 150, wishlist: 1000 };
     state.split = { spend: 30, save: 40, give: 10, wishlist: 20 };
     state.taskWaiting = true;
@@ -992,7 +992,7 @@ app.addEventListener("input", (event) => {
   state.paymentState = "idle";
 
   const payButton = app.querySelector('[data-action="pay"]');
-  if (payButton) payButton.textContent = `Pay ${formatMoney(state.addMoneyAmount)} (demo)`;
+  if (payButton) payButton.textContent = `Pay ${formatMoney(state.addMoneyAmount)}`;
 
   const jarPreview = app.querySelector(".jar-preview");
   if (jarPreview) jarPreview.innerHTML = `<strong>Jar preview:</strong><br />${splitPreview()}`;

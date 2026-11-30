@@ -26,9 +26,9 @@ No package installation is required.
 - All 8 parent screens
 - All 7 child screens
 - Parent and child navigation
-- Mock top-up interaction
+- Interactive top-up flow
 - Task completion and approval
-- Jar controls and mock transfer approval
+- Jar controls and transfer approval
 - Savings goal, giving and money-tip interactions
 - Responsive phone preview
 
