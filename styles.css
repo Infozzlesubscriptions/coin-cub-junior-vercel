@@ -2181,9 +2181,7 @@ body {
   padding: 17px 19px;
   border-radius: 27px;
   color: var(--white);
-  background:
-    radial-gradient(circle at 91% 23%, var(--lime) 0 16px, transparent 17px),
-    var(--teal);
+  background: var(--teal);
   box-shadow: 0 8px 0 var(--teal-dark);
 }
 
