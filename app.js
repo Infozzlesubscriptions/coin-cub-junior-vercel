@@ -23,17 +23,17 @@ const screens = {
 const avatars = {
   lion: {
     label: "Lion",
-    src: "assets/characters/lion-avatar.png",
+    src: "assets/characters/lion-avatar.webp",
     alt: "Friendly lion cub"
   },
   elephant: {
     label: "Elephant",
-    src: "assets/characters/elephant-avatar.png",
+    src: "assets/characters/elephant-avatar.webp",
     alt: "Friendly young elephant"
   },
   giraffe: {
     label: "Giraffe",
-    src: "assets/characters/giraffe-avatar.png",
+    src: "assets/characters/giraffe-avatar.webp",
     alt: "Friendly young giraffe"
   }
 };
@@ -269,8 +269,8 @@ function P1() {
         </div>
         <div class="status warning">Use made-up details only. Nothing leaves this phone.</div>
         <div class="welcome-friends" aria-label="Friendly CoinCub animal characters">
-          <img src="assets/characters/elephant.png" alt="" />
-          <img src="assets/characters/lion-cub.png" alt="CoinCub lion cub waving hello" />
+          <img src="assets/characters/elephant.webp" alt="" />
+          <img src="assets/characters/lion-cub.webp" alt="CoinCub lion cub waving hello" />
         </div>
       </div>
     </section>`);
@@ -652,7 +652,7 @@ function K3() {
       <div class="stack">
         <div class="character-strip task-strip">
           <div><span class="eyebrow">Today’s helper</span><strong>You’ve got this!</strong></div>
-          <img src="assets/characters/elephant.png" alt="A friendly elephant holding a savings jar" />
+          <img src="assets/characters/elephant.webp" alt="A friendly elephant holding a savings jar" />
         </div>
         <span class="eyebrow">To do</span>
         ${
@@ -685,7 +685,7 @@ function K4() {
       <p class="screen-subtitle">Save a little at a time for something special.</p>
       <div class="stack">
         <div class="card soft-blue" style="text-align:center">
-          <div class="goal-character"><img src="assets/characters/giraffe.png" alt="A cheerful giraffe celebrating a savings goal" /></div>
+          <div class="goal-character"><img src="assets/characters/giraffe.webp" alt="A cheerful giraffe celebrating a savings goal" /></div>
           <h3 style="color:var(--navy);margin:12px 0 4px;font-size:21px">New bicycle</h3>
           <div class="amount">${formatMoney(state.goalContribution)}</div>
           <div class="muted">of KSh 2,000 · ${progress}%</div>
@@ -713,7 +713,7 @@ function K5() {
       <div class="stack">
         <div class="give-hero">
           <div><span class="eyebrow">Your Give jar</span><span class="amount">${formatMoney(state.jars.give)}</span><span class="muted">ready to share</span></div>
-          <img src="assets/characters/cheetah.png" alt="A cheerful cheetah holding a Give jar" />
+          <img src="assets/characters/cheetah.webp" alt="A cheerful cheetah holding a Give jar" />
         </div>
         <div class="card soft-purple stack">
           <span class="eyebrow">Choose a sample cause</span>

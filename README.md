@@ -36,7 +36,7 @@ No package installation is required.
 
 The supplied CoinCub Junior logo is used without redrawing, recolouring, stretching or cropping it. The mobile welcome screen uses the background-free version at `assets/coincub-logo-transparent.png`.
 
-The character artwork under `assets/characters` was generated specifically as original concept art for this prototype. It must still be reviewed and approved by the client before production use.
+The character artwork under `assets/characters` was generated specifically as original concept art for this prototype. It must still be reviewed and approved by the client before production use. Optimized WebP copies are used in the interface for faster loading while the source PNG files are retained.
 
 The current client-selected palette is applied to parent and child screens:
 
