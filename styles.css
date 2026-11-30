@@ -2549,7 +2549,7 @@ body {
   border: 1px solid #e2e5eb;
   border-radius: 16px;
   background: var(--white);
-  box-shadow: 0 12px 28px rgba(22, 33, 61, 0.16);
+  box-shadow: none;
   position: static;
 }
 
