@@ -2503,15 +2503,58 @@ body {
 }
 
 .select-chevron {
-  color: var(--navy);
-  font-size: 17px;
-  font-weight: 900;
-  line-height: 1;
-  transition: transform 140ms ease;
+  width: 30px;
+  height: 12px;
+  flex: 0 0 30px;
+  position: relative;
+  transition: transform 220ms ease;
+}
+
+.select-chevron::before,
+.select-chevron::after {
+  content: "";
+  width: 17px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--teal-dark);
+  position: absolute;
+  top: 4px;
+}
+
+.select-chevron::before {
+  left: 0;
+  transform: rotate(24deg);
+}
+
+.select-chevron::after {
+  right: 0;
+  transform: rotate(-24deg);
 }
 
 .custom-select.open .select-chevron {
   transform: rotate(180deg);
+}
+
+.select-menu-shell {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    opacity 170ms ease,
+    transform 240ms ease;
+}
+
+.custom-select.open .select-menu-shell {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.select-menu-clip {
+  min-height: 0;
+  overflow: hidden;
 }
 
 .select-menu {

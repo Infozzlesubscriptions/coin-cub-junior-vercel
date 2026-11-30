@@ -170,29 +170,29 @@ function customSelect(id, options, label) {
         aria-expanded="${isOpen}"
       >
         <span>${selected.label}</span>
-        <span class="select-chevron" aria-hidden="true">⌄</span>
+        <span class="select-chevron" aria-hidden="true"></span>
       </button>
-      ${
-        isOpen
-          ? `<div class="select-menu" role="listbox" aria-label="${label}">
-              ${normalizedOptions
-                .map(
-                  (option) => `
-                    <button
-                      class="select-option ${option.value === selected.value ? "selected" : ""}"
-                      type="button"
-                      role="option"
-                      aria-selected="${option.value === selected.value}"
-                      ${option.disabled ? "disabled" : `data-select-id="${id}" data-select-value="${option.value}"`}
-                    >
-                      <span>${option.label}</span>
-                      ${option.value === selected.value ? '<span class="select-check" aria-hidden="true">✓</span>' : ""}
-                    </button>`
-                )
-                .join("")}
-            </div>`
-          : ""
-      }
+      <div class="select-menu-shell" aria-hidden="${!isOpen}" ${isOpen ? "" : "inert"}>
+        <div class="select-menu-clip">
+          <div class="select-menu" role="listbox" aria-label="${label}">
+            ${normalizedOptions
+              .map(
+                (option) => `
+                  <button
+                    class="select-option ${option.value === selected.value ? "selected" : ""}"
+                    type="button"
+                    role="option"
+                    aria-selected="${option.value === selected.value}"
+                    ${option.disabled ? "disabled" : `data-select-id="${id}" data-select-value="${option.value}"`}
+                  >
+                    <span>${option.label}</span>
+                    ${option.value === selected.value ? '<span class="select-check" aria-hidden="true">✓</span>' : ""}
+                  </button>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>
     </div>`;
 }
 
@@ -927,12 +927,31 @@ app.addEventListener("click", (event) => {
   if (!action) return;
 
   if (action === "toggle-select") {
-    const selectId = event.target.closest("[data-select-id]").dataset.selectId;
-    state.openSelect = state.openSelect === selectId ? null : selectId;
-    render();
+    const trigger = event.target.closest("[data-select-id]");
+    const selectId = trigger.dataset.selectId;
+    const willOpen = state.openSelect !== selectId;
+
     if (state.openSelect) {
+      const previousTrigger = app.querySelector(`[data-select-id="${state.openSelect}"]`);
+      const previousSelect = previousTrigger?.closest(".custom-select");
+      const previousShell = previousSelect?.querySelector(".select-menu-shell");
+      previousSelect?.classList.remove("open");
+      previousTrigger?.setAttribute("aria-expanded", "false");
+      previousShell?.setAttribute("aria-hidden", "true");
+      previousShell?.setAttribute("inert", "");
+    }
+
+    const currentSelect = trigger.closest(".custom-select");
+    const currentShell = currentSelect.querySelector(".select-menu-shell");
+    currentSelect.classList.toggle("open", willOpen);
+    trigger.setAttribute("aria-expanded", String(willOpen));
+    currentShell.setAttribute("aria-hidden", String(!willOpen));
+    currentShell.toggleAttribute("inert", !willOpen);
+    state.openSelect = willOpen ? selectId : null;
+
+    if (willOpen) {
       window.requestAnimationFrame(() => {
-        app.querySelector(`[data-select-id="${selectId}"]`)?.scrollIntoView({
+        trigger.scrollIntoView({
           block: "nearest",
           behavior: "smooth"
         });
