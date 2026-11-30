@@ -337,7 +337,16 @@ function P4() {
         <div class="hero-balance">
           <span class="eyebrow">Amount</span>
           <div class="amount-stepper" aria-label="Top-up amount">
-            <span class="amount amount-value" aria-live="polite">${state.addMoneyAmount.toLocaleString()}</span>
+            <input
+              id="moneyAmount"
+              class="amount amount-value"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9,]*"
+              value="${state.addMoneyAmount.toLocaleString()}"
+              aria-label="Top-up amount"
+              autocomplete="off"
+            />
           </div>
           <div class="chips" style="justify-content:center;margin-top:6px">
             ${[100, 500, 1000]
@@ -358,7 +367,7 @@ function P4() {
             <button class="toggle ${state.paymentMethod === "Bank transfer" ? "on" : ""}" data-method="Bank transfer" aria-label="Choose mock bank transfer"></button>
           </div>
         </div>
-        <div class="status info"><strong>Jar preview:</strong><br />${splitPreview()}</div>
+        <div class="status info jar-preview"><strong>Jar preview:</strong><br />${splitPreview()}</div>
         <button class="button full" data-action="pay" ${state.paymentState === "loading" ? "disabled" : ""}>
           ${state.paymentState === "success" ? "Add another demo top-up" : `Pay ${formatMoney(state.addMoneyAmount)} (demo)`}
         </button>
@@ -963,15 +972,30 @@ app.addEventListener("click", (event) => {
 
 app.addEventListener("change", (event) => {
   if (event.target.id === "moneyAmount") {
-    state.addMoneyAmount = Math.max(0, Number(event.target.value || 0));
+    const typedAmount = Number(String(event.target.value).replace(/[^\d]/g, "")) || 0;
+    state.addMoneyAmount = Math.max(0, typedAmount);
     state.paymentState = "idle";
-    render();
+    event.target.value = state.addMoneyAmount.toLocaleString();
   }
 
   if (event.target.matches("[data-split]")) {
     state.split[event.target.dataset.split] = Math.max(0, Number(event.target.value || 0));
     render();
   }
+});
+
+app.addEventListener("input", (event) => {
+  if (event.target.id !== "moneyAmount") return;
+
+  const typedAmount = Number(String(event.target.value).replace(/[^\d]/g, "")) || 0;
+  state.addMoneyAmount = Math.max(0, typedAmount);
+  state.paymentState = "idle";
+
+  const payButton = app.querySelector('[data-action="pay"]');
+  if (payButton) payButton.textContent = `Pay ${formatMoney(state.addMoneyAmount)} (demo)`;
+
+  const jarPreview = app.querySelector(".jar-preview");
+  if (jarPreview) jarPreview.innerHTML = `<strong>Jar preview:</strong><br />${splitPreview()}`;
 });
 
 render();

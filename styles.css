@@ -2489,7 +2489,14 @@ body {
 
 .amount-value {
   width: 100%;
+  height: 58px;
   display: block;
+  padding: 0;
+  border: 0;
+  outline: 0;
   color: var(--white);
+  background: transparent;
+  caret-color: var(--white);
   text-align: center;
+  appearance: textfield;
 }
