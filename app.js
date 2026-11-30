@@ -171,7 +171,7 @@ function customSelect(id, options, label) {
       >
         <span>${selected.label}</span>
         <svg class="select-chevron" viewBox="0 0 28 14" aria-hidden="true">
-          <path d="M1 2 L14 12 L27 2"></path>
+          <path d="M1 2 L14 12 L27 2" vector-effect="non-scaling-stroke"></path>
         </svg>
       </button>
       <div class="select-menu-shell" aria-hidden="${!isOpen}" ${isOpen ? "" : "inert"}>
