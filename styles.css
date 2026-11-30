@@ -139,7 +139,6 @@ button {
   flex: 0 0 68px;
   padding: 2px;
   background: var(--white);
-  filter: drop-shadow(0 7px 0 rgba(7, 120, 111, 0.24));
 }
 
 .welcome-logo {
@@ -148,7 +147,6 @@ button {
   margin: 5px auto 13px;
   padding: 0;
   background: transparent;
-  filter: drop-shadow(0 7px 0 rgba(7, 120, 111, 0.18));
 }
 
 .brand-lockup h1 {
