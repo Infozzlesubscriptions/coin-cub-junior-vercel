@@ -2589,3 +2589,200 @@ body {
   font-size: 14px;
   font-weight: 900;
 }
+
+/* Compact prototype controls for mobile reviewers. */
+.mobile-review-bar {
+  display: none;
+}
+
+@media (max-width: 460px) {
+  .preview-area {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .mobile-review-bar {
+    display: grid;
+    gap: 7px;
+    padding: 8px 10px 9px;
+    border-bottom: 1px solid rgba(22, 33, 61, 0.12);
+    background: rgba(242, 244, 255, 0.97);
+    box-shadow: 0 4px 16px rgba(22, 33, 61, 0.08);
+    position: relative;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+
+  .mobile-mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 13px;
+    background: #e2e7f2;
+  }
+
+  .mobile-mode-switch button {
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 10px;
+    color: #687187;
+    background: transparent;
+    font-family: "Poppins", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .mobile-mode-switch button.active {
+    color: var(--white);
+    background: var(--teal);
+  }
+
+  .mobile-screen-switcher {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 38px;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .mobile-step-button,
+  .mobile-screen-trigger {
+    min-height: 39px;
+    border: 1.5px solid rgba(22, 33, 61, 0.14);
+    border-radius: 11px;
+    color: var(--navy);
+    background: var(--white);
+  }
+
+  .mobile-step-button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--teal-dark);
+  }
+
+  .mobile-step-button svg {
+    width: 9px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .mobile-step-button:disabled {
+    cursor: default;
+    color: #b5bbc8;
+    background: #eef1f7;
+  }
+
+  .mobile-screen-trigger {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 11px;
+    font-size: 12px;
+    text-align: left;
+  }
+
+  .mobile-screen-trigger > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-menu-chevron {
+    flex: 0 0 auto;
+    color: var(--teal-dark);
+    font-size: 15px;
+    font-weight: 900;
+    transition: transform 180ms ease;
+  }
+
+  .mobile-screen-trigger[aria-expanded="true"] .mobile-menu-chevron {
+    transform: rotate(180deg);
+  }
+
+  .mobile-screen-menu {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 220ms ease,
+      opacity 160ms ease;
+  }
+
+  .mobile-screen-menu.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .mobile-screen-menu-inner {
+    min-height: 0;
+    display: grid;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .mobile-screen-menu.open .mobile-screen-menu-inner {
+    max-height: 42vh;
+    padding: 5px;
+    overflow-y: auto;
+    border: 1px solid #dce2ed;
+    border-radius: 13px;
+    background: var(--white);
+  }
+
+  .mobile-screen-menu button {
+    min-height: 40px;
+    display: grid;
+    grid-template-columns: 35px 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 9px;
+    color: var(--navy);
+    background: transparent;
+    font-size: 12px;
+    text-align: left;
+  }
+
+  .mobile-screen-menu button span:first-child {
+    color: var(--teal-dark);
+    font-weight: 900;
+  }
+
+  .mobile-screen-menu button.active {
+    color: var(--navy);
+    background: var(--mint-soft);
+  }
+
+  .phone {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .phone-caption {
+    display: none;
+  }
+
+  .preview-stage {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .preview-stage > div {
+    height: 100%;
+    min-height: 0;
+  }
+}

@@ -41,6 +41,7 @@ const avatars = {
 const state = {
   current: "P3",
   previewMode: "parent",
+  mobileMenuOpen: false,
   selectedChild: "Amani",
   selectedAvatar: "lion",
   openSelect: null,
@@ -146,7 +147,63 @@ function navigate(code) {
   state.current = code;
   state.previewMode = isChildScreen(code) ? "child" : "parent";
   state.openSelect = null;
+  state.mobileMenuOpen = false;
   render();
+}
+
+function mobileReviewNavigation() {
+  const mode = isChildScreen(state.current) ? "child" : "parent";
+  const list = screens[mode];
+  const currentIndex = Math.max(
+    0,
+    list.findIndex(([code]) => code === state.current)
+  );
+
+  return `
+    <nav class="mobile-review-bar" aria-label="Prototype screen navigation">
+      <div class="mobile-mode-switch" aria-label="Choose experience">
+        <button class="${mode === "parent" ? "active" : ""}" data-go="P3">Parent</button>
+        <button class="${mode === "child" ? "active" : ""}" data-go="K2">Child</button>
+      </div>
+      <div class="mobile-screen-switcher">
+        <button
+          class="mobile-step-button"
+          data-action="mobile-prev"
+          aria-label="Previous ${mode} screen"
+          ${currentIndex === 0 ? "disabled" : ""}
+        >
+          <svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 L2 10 L10 18"></path></svg>
+        </button>
+        <button
+          class="mobile-screen-trigger"
+          data-action="mobile-menu"
+          aria-expanded="${state.mobileMenuOpen}"
+        >
+          <span><strong>${state.current}</strong> · ${screenName(state.current)}</span>
+          <span class="mobile-menu-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <button
+          class="mobile-step-button"
+          data-action="mobile-next"
+          aria-label="Next ${mode} screen"
+          ${currentIndex === list.length - 1 ? "disabled" : ""}
+        >
+          <svg viewBox="0 0 12 20" aria-hidden="true"><path d="M2 2 L10 10 L2 18"></path></svg>
+        </button>
+      </div>
+      <div class="mobile-screen-menu ${state.mobileMenuOpen ? "open" : ""}" ${state.mobileMenuOpen ? "" : "inert"}>
+        <div class="mobile-screen-menu-inner">
+          ${list
+            .map(
+              ([code, name]) => `
+                <button class="${state.current === code ? "active" : ""}" data-go="${code}">
+                  <span>${code}</span><span>${name}</span>
+                </button>`
+            )
+            .join("")}
+        </div>
+      </div>
+    </nav>`;
 }
 
 function customSelect(id, options, label) {
@@ -847,6 +904,7 @@ function render() {
             <button class="${state.previewMode === "child" ? "active" : ""}" data-go="K2">Child</button>
           </div>
         </header>
+        ${mobileReviewNavigation()}
         <div class="preview-stage">${activeScreen()}</div>
       </section>
     </div>`;
@@ -959,6 +1017,22 @@ app.addEventListener("click", (event) => {
         });
       });
     }
+    return;
+  }
+
+  if (action === "mobile-menu") {
+    state.mobileMenuOpen = !state.mobileMenuOpen;
+    render();
+    return;
+  }
+
+  if (action === "mobile-prev" || action === "mobile-next") {
+    const mode = isChildScreen(state.current) ? "child" : "parent";
+    const list = screens[mode];
+    const currentIndex = list.findIndex(([code]) => code === state.current);
+    const offset = action === "mobile-prev" ? -1 : 1;
+    const nextIndex = Math.max(0, Math.min(list.length - 1, currentIndex + offset));
+    navigate(list[nextIndex][0]);
     return;
   }
 

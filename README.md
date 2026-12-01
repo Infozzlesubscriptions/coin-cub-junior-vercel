@@ -38,6 +38,8 @@ The supplied CoinCub Junior logo is used without redrawing, recolouring, stretch
 
 The character artwork under `assets/characters` was generated specifically as original concept art for this prototype. It must still be reviewed and approved by the client before production use. Optimized WebP copies are used in the interface for faster loading while the source PNG files are retained.
 
+On mobile, use the Parent/Child switch, previous/next arrows, or the current-screen menu to review every prototype screen.
+
 The current client-selected palette is applied to parent and child screens:
 
 - Primary teal `#0B9F94`
