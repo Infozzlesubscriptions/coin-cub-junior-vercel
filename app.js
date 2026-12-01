@@ -1022,7 +1022,11 @@ app.addEventListener("click", (event) => {
 
   if (action === "mobile-menu") {
     state.mobileMenuOpen = !state.mobileMenuOpen;
-    render();
+    const trigger = event.target.closest("[data-action='mobile-menu']");
+    const menu = app.querySelector(".mobile-screen-menu");
+    trigger.setAttribute("aria-expanded", String(state.mobileMenuOpen));
+    menu.classList.toggle("open", state.mobileMenuOpen);
+    menu.toggleAttribute("inert", !state.mobileMenuOpen);
     return;
   }
 
