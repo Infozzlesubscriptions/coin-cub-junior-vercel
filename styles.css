@@ -2591,6 +2591,10 @@ body {
 }
 
 /* Responsive prototype controls for phone and tablet reviewers. */
+.parent-auth-form {
+  margin: 0;
+}
+
 .mobile-review-bar {
   display: none;
 }

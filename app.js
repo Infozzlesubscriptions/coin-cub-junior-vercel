@@ -39,9 +39,12 @@ const avatars = {
 };
 
 const state = {
-  current: "P3",
+  current: "P1",
   previewMode: "parent",
   mobileMenuOpen: false,
+  authMode: "signup",
+  parentName: "Grace",
+  authError: "",
   selectedChild: "Amani",
   selectedAvatar: "lion",
   openSelect: null,
@@ -141,6 +144,16 @@ function screenName(code) {
 
 function isChildScreen(code) {
   return code.startsWith("K");
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
 }
 
 function navigate(code) {
@@ -310,21 +323,34 @@ function phoneShell(content, nav = "", child = false) {
 }
 
 function P1() {
+  const isSignup = state.authMode === "signup";
   return phoneShell(`
     <section class="screen">
       <img class="app-logo welcome-logo" src="assets/coincub-logo-transparent.png" alt="CoinCub Junior logo" />
       <h2 class="screen-title">Welcome to CoinCub</h2>
       <p class="screen-subtitle">Money skills, the fun way.</p>
       <div class="stack">
-        <label><span class="label">Full name</span><input class="input" value="Grace Wanjiku" /></label>
-        <label><span class="label">Phone or email</span><input class="input" value="0700 000 000" /></label>
-        <label><span class="label">4-digit parent PIN</span><input class="input" type="password" value="1234" maxlength="4" /></label>
-        <button class="button full" data-go="P2">Create account</button>
+        <form class="stack parent-auth-form" data-auth-form="${state.authMode}">
+          ${
+            isSignup
+              ? `<label><span class="label">Full name</span><input class="input" name="parentName" type="text" autocomplete="name" placeholder="Grace Wanjiku" required maxlength="80" /></label>`
+              : ""
+          }
+          <label><span class="label">Phone or email</span><input class="input" name="contact" type="text" autocomplete="username" placeholder="0700 000 000 or name@example.com" required /></label>
+          <label><span class="label">4-digit parent PIN</span><input class="input" name="pin" type="password" inputmode="numeric" autocomplete="${isSignup ? "new-password" : "current-password"}" placeholder="Enter 4 digits" pattern="[0-9]{4}" minlength="4" maxlength="4" required title="Enter exactly 4 digits" /></label>
+          ${
+            isSignup
+              ? `<label><span class="label">Confirm parent PIN</span><input class="input" name="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repeat your PIN" pattern="[0-9]{4}" minlength="4" maxlength="4" required title="Enter exactly 4 digits" /></label>`
+              : ""
+          }
+          ${state.authError ? `<div class="status danger" role="alert">${escapeHtml(state.authError)}</div>` : ""}
+          <button class="button full" type="submit">${isSignup ? "Create account" : "Log in"}</button>
+        </form>
         <div class="button-grid auth-actions">
-          <button class="button outline" data-go="P3">Log in</button>
-          <button class="button secondary" data-go="P3">Use family</button>
+          <button class="button outline" type="button" data-action="auth-mode">${isSignup ? "Log in" : "Sign up"}</button>
+          <button class="button secondary" type="button" data-go="P3">Use family</button>
         </div>
-        <div class="status warning">Use made-up details only. Nothing leaves this phone.</div>
+        <div class="status warning">Use made-up details only. Accounts and PINs are not saved.</div>
         <div class="welcome-friends" aria-label="Friendly CoinCub animal characters">
           <img src="assets/characters/elephant.webp" alt="" />
           <img src="assets/characters/lion-cub.webp" alt="CoinCub lion cub waving hello" />
@@ -392,7 +418,7 @@ function P3() {
       <div class="row between dashboard-heading">
         <div>
           <span class="eyebrow">Family overview</span>
-          <h2 class="screen-title" style="text-align:left;margin:0">Hi, Grace 👋</h2>
+          <h2 class="screen-title" style="text-align:left;margin:0">Hi, ${escapeHtml(state.parentName)} 👋</h2>
         </div>
         ${waiting ? `<span class="badge">${waiting} waiting</span>` : `<span class="badge">All done</span>`}
       </div>
@@ -1040,6 +1066,13 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "auth-mode") {
+    state.authMode = state.authMode === "signup" ? "login" : "signup";
+    state.authError = "";
+    render();
+    return;
+  }
+
   if (action === "pay") {
     if (state.paymentState === "success") {
       state.paymentState = "idle";
@@ -1165,6 +1198,44 @@ app.addEventListener("click", (event) => {
     state.tipAnswer = "";
     render();
   }
+});
+
+app.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-auth-form]");
+  if (!form) return;
+  event.preventDefault();
+
+  const fields = new FormData(form);
+  const isSignup = form.dataset.authForm === "signup";
+  const name = String(fields.get("parentName") || "").trim();
+  const contact = String(fields.get("contact") || "").trim();
+  const phone = contact.replace(/\D/g, "");
+  const pin = String(fields.get("pin") || "");
+  const confirmation = String(fields.get("confirmPin") || "");
+
+  state.authError = "";
+  if (isSignup && !name) {
+    state.authError = "Please enter your full name.";
+  } else if (!(contact.includes("@")
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)
+    : /^[\d\s()+-]+$/.test(contact) && phone.length >= 9 && phone.length <= 15)) {
+    state.authError = "Please enter a valid phone number or email.";
+  } else if (!/^\d{4}$/.test(pin)) {
+    state.authError = "Your parent PIN must be exactly 4 digits.";
+  } else if (isSignup && pin !== confirmation) {
+    state.authError = "The PINs do not match. Please try again.";
+  }
+
+  if (state.authError) {
+    render();
+    app.querySelector(".parent-auth-form [role='alert']")?.scrollIntoView({ block: "nearest" });
+    return;
+  }
+
+  if (isSignup) {
+    state.parentName = name.split(/\s+/)[0];
+  }
+  navigate(isSignup ? "P2" : "P3");
 });
 
 app.addEventListener("change", (event) => {
