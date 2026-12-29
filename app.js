@@ -105,6 +105,7 @@ const state = {
   parentLoggedIn: false,
   childLoggedIn: false,
   demoFamily: false,
+  temporaryDemo: false,
   parentName: "Grace",
   authError: "",
   selectedChild: "Amani",
@@ -813,7 +814,7 @@ function P1() {
         ${isSignup ? `<p class="small-copy muted guardian-auth-note">Demo accounts stay in this browser. Use invented details only.</p>` :
           `<div class="guardian-auth-links">
             <button class="pin-help" type="button" data-action="forgot-guardian-pin">Forgot PIN?</button>
-            ${!isUnlock && (!state.parentAccount || (state.demoFamily && state.parentAccount.pin === demoGuardian.pin)) ?
+             ${!isUnlock ?
               `<button class="pin-help" type="button" data-action="demo-family" aria-label="Just exploring? Use the demo family">Just exploring?</button>` : ""}
           </div>`}
       </div>
@@ -934,6 +935,7 @@ function P3() {
         <button class="button" data-go="P4">+ Add money</button>
         <button class="button secondary" data-go="P6">New task</button>
       </div>
+      ${state.temporaryDemo ? `<p class="status info">You’re exploring a sample family. Changes in this session won’t affect your saved profiles.</p>` : ""}
       ${state.children.filter((child) => child.versionNotice).map((child) => `<p class="status info">${escapeHtml(child.versionNotice)}</p>`).join("")}
       <div class="family-panels">
         <section class="family-section" aria-labelledby="family-children-title">
@@ -1777,13 +1779,15 @@ function readSavedFamily(key) {
   }
 }
 
-function findGuardianFamily(contact) {
+function findGuardianFamily(contact, includeTemporary = false) {
   if (!contact) return null;
+  const current = guardianContact(state.parentAccount?.contact) === contact;
+  if (includeTemporary && state.temporaryDemo && current) return familySnapshot();
   const saved = readSavedFamily(guardianStorageKey(contact));
   if (guardianContact(saved?.guardianAccount?.contact) === contact) return saved;
   const recent = readSavedFamily(demoStorageKey);
   if (guardianContact(recent?.guardianAccount?.contact) === contact) return recent;
-  return guardianContact(state.parentAccount?.contact) === contact ? familySnapshot() : null;
+  return current && !state.temporaryDemo ? familySnapshot() : null;
 }
 
 function restoreFamily(family) {
@@ -1804,6 +1808,7 @@ let lastSavedFamily = "";
 let lastSavedAccount = "";
 
 function saveFamily() {
+  if (state.temporaryDemo) return;
   try {
     const family = familySnapshot();
     const serialized = JSON.stringify(family);
@@ -2268,21 +2273,14 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "demo-family") {
-    if (state.childLoggedIn || (state.parentAccount && (!state.demoFamily || state.parentAccount.pin !== demoGuardian.pin))) return;
-    if (state.guardianReturn) {
-      state.authContact = demoGuardian.contact;
-      state.authError = "";
-      render();
-      app.querySelector("#guardian-auth [name='pin']")?.focus();
-      return;
-    }
+    if (state.childLoggedIn || state.current !== "P1" || state.authMode !== "login") return;
     const family = findGuardianFamily(demoGuardian.contact);
-    if (family) {
-      if (!family.demoFamily || family.guardianAccount.pin !== demoGuardian.pin) {
-        state.authError = "Sign in with the PIN you set for the demo family.";
-        render();
-        return;
-      }
+    state.temporaryDemo = state.temporaryDemo || state.guardianReturn ||
+      Boolean(state.parentAccount && !state.demoFamily) ||
+      Boolean(family && (!family.demoFamily || family.guardianAccount.pin !== demoGuardian.pin));
+    if (state.temporaryDemo) {
+      restoreFamily({ guardianAccount: { ...demoGuardian }, children: initialChildren(), demoFamily: true });
+    } else if (family) {
       restoreFamily(family);
     }
     state.parentLoggedIn = true;
@@ -2395,7 +2393,7 @@ app.addEventListener("submit", (event) => {
     state.authContact = String(fields.get("contact") || "").trim();
     const contact = guardianContact(state.authContact);
     const returning = state.guardianReturn;
-    const family = state.childLoggedIn && contact !== guardianContact(state.parentAccount?.contact) ? null : findGuardianFamily(contact);
+    const family = state.childLoggedIn && contact !== guardianContact(state.parentAccount?.contact) ? null : findGuardianFamily(contact, state.childLoggedIn);
     const account = family?.guardianAccount;
     const code = String(fields.get("recoveryCode") || "").trim().toUpperCase();
     const pin = String(fields.get("newPin") || "");
@@ -2404,6 +2402,7 @@ app.addEventListener("submit", (event) => {
     } else if (!/^\d{4}$/.test(pin) || pin !== fields.get("confirmPin")) {
       state.authError = "Enter the same four-digit PIN in both fields.";
     } else {
+      if (!state.childLoggedIn) state.temporaryDemo = false;
       restoreFamily(family);
       state.guardianReturn = returning;
       account.pin = pin;
@@ -2652,7 +2651,7 @@ app.addEventListener("submit", (event) => {
   const name = String(fields.get("parentName") || "").trim();
   if (!isUnlock) state.authContact = String(fields.get("contact") || "").trim();
   const contact = guardianContact(isUnlock ? state.parentAccount?.contact : state.authContact);
-  const family = findGuardianFamily(contact);
+  const family = findGuardianFamily(contact, isUnlock);
   const account = family?.guardianAccount;
   const pin = String(fields.get("pin") || "");
   const confirmation = String(fields.get("confirmPin") || "");
@@ -2680,6 +2679,7 @@ app.addEventListener("submit", (event) => {
     return;
   }
 
+  if (!isUnlock) state.temporaryDemo = false;
   if (isSignup) {
     state.parentName = name.split(/\s+/)[0];
     state.parentAccount = { contact, pin, recoveryCode: newRecoveryCode() };
