@@ -3779,6 +3779,21 @@ label.pin-reset-profile { cursor: pointer; }
   .role-welcome .welcome-mascots { --mascot-height: clamp(160px, 30dvh, 360px); }
 }
 
+@media (min-width: 700px) and (min-height: 1000px) and (orientation: portrait) {
+  .role-welcome { padding-block: clamp(32px, 5.5dvh, 72px); }
+
+  .role-welcome .welcome-logo {
+    width: min(19dvh, 224px);
+    height: min(19dvh, 224px);
+  }
+
+  .role-welcome .screen-title { font-size: clamp(38px, 5.3vw, 48px); }
+  .role-welcome .screen-subtitle { font-size: 1.25rem; }
+  .role-welcome .role-choices { width: min(100%, 620px); }
+  .role-welcome .role-choices .button { min-height: 64px; font-size: 1.25rem; }
+  .role-welcome .welcome-mascots { --mascot-height: min(35dvh, 410px); }
+}
+
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
   .role-welcome {
     grid-template-columns: repeat(2, minmax(0, 1fr));
