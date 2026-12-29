@@ -1478,7 +1478,7 @@ function K6() {
             ${tipList.map((tip, index) => tipPage(tip, index === currentTip)).join("")}
           </div>
         </div>
-        <div class="row between">
+        <div class="row between tip-pagination">
           <button class="button outline small" data-action="tip-prev">← Previous tip</button>
           <span class="badge">Card ${currentTip + 1} of ${tipList.length}</span>
           <button class="button outline small" data-action="tip-next">Next →</button>

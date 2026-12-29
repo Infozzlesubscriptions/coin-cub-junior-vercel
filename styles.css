@@ -3509,6 +3509,30 @@ label.pin-reset-profile { cursor: pointer; }
     padding-inline: var(--tablet-gutter);
   }
 
+  .customer-preview .phone :is(.screen, .screen-actions) { font-size: 1.125rem; }
+  .customer-preview .screen > .screen-title { font-size: clamp(30px, 3.3vw, 38px); }
+  .customer-preview .screen .screen-subtitle { font-size: 1.125rem; }
+  .customer-preview .phone .demo-ribbon { font-size: 0.875rem; }
+
+  .customer-preview .phone .button {
+    min-height: 54px;
+    font-size: 1.125rem;
+  }
+
+  .customer-preview .phone .button.small { min-height: 48px; font-size: 1rem; }
+  .customer-preview .phone .app-back-button { width: 52px; height: 52px; }
+  .customer-preview .phone .app-back-button svg { width: 24px; height: 24px; }
+  .customer-preview .phone .nav-button { min-height: 60px; font-size: 1rem; }
+  .customer-preview .phone .nav-button span:first-child { font-size: 23px; }
+
+  .customer-preview .tip-card { gap: 16px; padding: 28px; }
+  .customer-preview .tip-card h3 { font-size: 1.875rem; }
+  .customer-preview .tip-page { width: min(100%, 560px); justify-self: center; font-size: 1.25rem; }
+  .customer-preview .tip-illustration { width: 120px; height: 120px; }
+  .customer-preview .tip-illustration img { width: 100%; height: 136px; }
+  .customer-preview .phone .tip-pagination .button { min-height: 54px; min-width: 120px; font-size: 1.125rem; }
+  .customer-preview .tip-pagination .badge { font-size: 0.9375rem; }
+
   .customer-preview .phone .family-dashboard {
     padding-block: 28px;
     background: var(--page);
@@ -3775,7 +3799,7 @@ label.pin-reset-profile { cursor: pointer; }
   .role-welcome .screen-title { font-size: clamp(30px, 4.8vw, 44px); }
   .role-welcome .screen-subtitle { font-size: 1.125rem; }
   .role-welcome .role-choices { width: min(100%, 520px); gap: 12px; }
-  .role-welcome .role-choices .button { min-height: 58px; font-size: 1.125rem; }
+  .customer-preview .role-welcome .role-choices .button { min-height: 58px; font-size: 1.125rem; }
   .role-welcome .welcome-mascots { --mascot-height: clamp(160px, 30dvh, 360px); }
 }
 
@@ -3788,9 +3812,9 @@ label.pin-reset-profile { cursor: pointer; }
   }
 
   .role-welcome .screen-title { font-size: clamp(38px, 5.3vw, 48px); }
-  .role-welcome .screen-subtitle { font-size: 1.25rem; }
+  .customer-preview .role-welcome .screen-subtitle { font-size: 1.25rem; }
   .role-welcome .role-choices { width: min(100%, 620px); }
-  .role-welcome .role-choices .button { min-height: 64px; font-size: 1.25rem; }
+  .customer-preview .role-welcome .role-choices .button { min-height: 64px; font-size: 1.25rem; }
   .role-welcome .welcome-mascots { --mascot-height: min(35dvh, 410px); }
 }
 
