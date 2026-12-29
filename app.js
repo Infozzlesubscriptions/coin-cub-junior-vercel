@@ -217,6 +217,14 @@ function prepareChild(child) {
   child.largeAmount ??= demoRules.largeRequest[versionForChild(child)] ?? 500;
   child.allowance ||= { amount: 0, frequency: "Weekly", day: "Friday" };
   updateChildVersion(child);
+  // Families that upgraded in an earlier preview did not track goal money left in Save.
+  if (["coincub", "roar"].includes(child.version) && child.goal.savedInSave === undefined &&
+      child.versionHistory?.some((entry) => entry.version === "junior")) {
+    child.goal.savedInSave = Math.min(child.jars.save, Math.max(0, child.goal.saved - (child.jars.wishlist || 0)));
+    for (const request of child.requests) {
+      if (request.type === "goal" && request.status === "pending") request.to = "wishlist";
+    }
+  }
   return child;
 }
 
@@ -224,17 +232,40 @@ function updateChildVersion(child) {
   const version = versionForChild(child);
   const before = child.version;
   if (before === version) return;
+  if (before === "junior" && ["coincub", "roar"].includes(version)) {
+    child.jars.wishlist ??= 0;
+    child.split.wishlist ??= 0;
+    // Keep existing goal savings in Save. New contributions go to Wishlist.
+    child.goal.savedInSave = Math.min(child.goal.saved, child.jars.save);
+    for (const request of child.requests) {
+      if (request.type === "goal" && request.status === "pending") request.to = "wishlist";
+    }
+  } else if (version === "junior") {
+    delete child.goal.savedInSave;
+  }
   child.version = version;
   child.versionSetBy = child.holdYounger && version !== versionForBirthday(child.birthday) ? "guardian" : "auto";
   child.versionHistory ||= [];
   if (version) child.versionHistory.push({ version, setBy: child.versionSetBy, time: Date.now() });
-  if (before && version) child.versionNotice = `${child.name} moved to ${versionLabel(version)}.`;
+  if (before && version && child.versionSetBy === "auto") {
+    child.versionNotice = `${child.name} moved to ${versionLabel(version)}.`;
+    child.childVersionNotice = version;
+  } else if (before) {
+    delete child.versionNotice;
+    delete child.childVersionNotice;
+  }
 }
 
 function record(child, key, amount, title, reference = `DEMO-${String(Date.now()).slice(-8)}`) {
   child.jars[key] += amount;
-  if (amount < 0 && key === (versionForChild(child) === "junior" ? "save" : "wishlist")) {
-    child.goal.saved = Math.min(child.goal.saved, child.jars[key]);
+  if (amount < 0) {
+    if (key === "save" && child.goal.savedInSave !== undefined) {
+      const kept = Math.min(child.goal.savedInSave, child.jars.save);
+      child.goal.saved -= child.goal.savedInSave - kept;
+      child.goal.savedInSave = kept;
+    } else if (key === (versionForChild(child) === "junior" ? "save" : "wishlist")) {
+      child.goal.saved = Math.min(child.goal.saved, child.jars[key] + (child.goal.savedInSave || 0));
+    }
   }
   child.history.unshift({ key, amount, title, reference, time: Date.now() });
   return reference;
@@ -261,6 +292,8 @@ function submitRequest(child, request) {
   if (!state.childLoggedIn || !jarKeys(child).includes(request.from) ||
       !Number.isSafeInteger(request.amount) || request.amount < 1 ||
       request.amount > available(child, request.from)) return false;
+  updateChildVersion(child);
+  if (request.type === "goal") request.to = child.version === "junior" ? "save" : "wishlist";
   const time = Date.now();
   const id = `${time}-${child.requests.length}`;
   child.requests.push({ ...request, id, time, status: "pending" });
@@ -396,7 +429,8 @@ const additionalTips = {
 
 function activeTips() {
   const version = selectedVersion() || "junior";
-  return [...(olderTips[version] || tips), ...additionalTips[version].map(([title, text, question, correct, incorrect], index) => ({
+  const starterTips = (olderTips[version] || tips).map((tip) => ({ ...tip, correct: tip.options[0] }));
+  return [...starterTips, ...additionalTips[version].map(([title, text, question, correct, incorrect], index) => ({
     title, text, question, correct, options: question ? (index % 2 ? [incorrect, correct] : [correct, incorrect]) : []
   }))];
 }
@@ -961,6 +995,10 @@ function P9() {
   const items = inbox();
   return phoneShell(`<section class="screen stack">
     <h2 class="screen-title">Waiting for you <span class="badge">${items.length}</span></h2>
+    ${state.children.filter((child) => child.versionNotice).map((child) => `<div class="status info row between">
+      <span>${escapeHtml(child.versionNotice)}</span>
+      <button class="button outline small" type="button" data-dismiss-version="${escapeHtml(child.name)}">Mark as read</button>
+    </div>`).join("")}
     ${items.map(({ child, item, kind }) => {
       const isRequest = kind === "request";
       const large = isRequest && item.amount > child.largeAmount;
@@ -1293,10 +1331,15 @@ function jarCard(key, icon, name) {
     </button>`;
 }
 
+function listenButton() {
+  return "speechSynthesis" in window && "SpeechSynthesisUtterance" in window
+    ? `<button type="button" class="listen-button" data-action="read-screen" aria-label="Listen" title="Listen" aria-pressed="false">🔊</button>`
+    : "";
+}
+
 function childHomeOptions(readAloud = false) {
   return `<div class="child-home-options">
-    ${readAloud && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window ?
-      `<button type="button" data-action="read-screen" aria-label="Listen" title="Listen" aria-pressed="false">🔊</button>` : ""}
+    ${readAloud ? listenButton() : ""}
     <details class="child-home-menu"><summary aria-label="More options">⋯</summary>
       <div><button type="button" data-go="P1">Guardian mode</button><button type="button" data-action="child-logout">Sign out</button></div>
     </details>
@@ -1364,9 +1407,14 @@ function K2() {
              <span class="cub-message">${copy.greeting}</span>
         </div>
           <div class="cub-character"><img src="${activeAvatar.src}" alt="${activeAvatar.alt}" /></div>
-       </div>
-       ${childHomeOptions()}
-       <div class="stack">
+        </div>
+        ${childHomeOptions()}
+        ${child.childVersionNotice === version ? `<div class="celebration">
+          <strong>🎉 You’ve grown up a level!</strong>
+          <span>Welcome to ${versionLabel(version)}. Your money, goals and badges are still here.</span>
+          <button type="button" class="button outline small" data-action="dismiss-child-version">Got it</button>
+        </div>` : ""}
+        <div class="stack">
            <div class="hero-balance balance-card"><span class="muted">Total balance</span><span class="amount">${formatMoney(totalBalance())}</span><span>Spendable: ${formatMoney(available(child, "spend"))}</span></div>
          ${version === "roar" ? `<div class="card version-feature"><span class="eyebrow">Your plan</span><strong>Build a goal. Check your progress. Make thoughtful choices.</strong><button class="button small" data-go="K4">View goal →</button></div>` : version === "coincub" ? `<div class="card version-feature"><span class="eyebrow">This week's challenge</span><strong>Can you save before you spend?</strong><button class="button small" data-go="K3">See my tasks →</button></div>` : ""}
         <div class="jar-grid">
@@ -1430,7 +1478,9 @@ function K4() {
                 ${requestAmount(junior, [5, 10, 20], available(child, "spend"))}
               </form>`
         }
-         <div class="status info">Goal money goes to ${junior ? "Save" : "Wishlist"} after your guardian approves.</div>
+         <div class="status info">Goal money goes to ${junior ? "Save" : "Wishlist"} after your guardian approves.
+           ${goal.savedInSave ? `${formatMoney(goal.savedInSave)} already saved for this goal stays in your Save jar.` : ""}
+         </div>
       </div>
     </section>`,
     childNav("goals"),
@@ -1471,6 +1521,8 @@ function K6() {
     `<section class="screen with-nav">
       <h2 class="screen-title">Money tips</h2>
       <p class="screen-subtitle">${copy.tip}</p>
+      ${selectedVersion() === "junior" ? `<div class="child-home-options">${listenButton()}</div>
+        <p class="read-aloud-message" role="status"></p>` : ""}
       <div class="stack">
         <div class="tip-card">
           <span class="tip-illustration"><img src="${activeAvatar.src}" alt="" /></span>
@@ -1515,18 +1567,31 @@ function requestAmount(tapOnly, options, limit = Infinity) {
   </select></label>`;
 }
 
+const juniorIntro = [
+  { icon: "🛍️", text: "Spend is money you can use." },
+  { icon: "🌱", text: "Save is money you keep for later." },
+  { icon: "💜", text: "Ask your guardian before money moves." }
+];
+
 function K10() {
   const child = activeChild();
   const junior = selectedVersion() === "junior";
-  const intro = ["🛍️ Spend is money you can use.", "🌱 Save is money you keep for later.", "💜 Ask your guardian before money moves."];
   const step = state.introStep || 0;
+  const picture = juniorIntro[step];
   return phoneShell(`<section class="screen stack">
     <h2 class="screen-title">Welcome to CoinCub, ${escapeHtml(child.name)}!</h2>
-    <img class="activation-cub" src="assets/characters/lion-cub.webp" alt="CoinCub lion guide">
-    <p>${junior ? intro[step] : `Your ${versionLabel(selectedVersion())} money journey starts here.`}</p>
-    ${junior ? `<span class="badge">Picture ${step + 1} of ${intro.length}</span>` : ""}
+    ${junior ? `<div class="card junior-intro-picture" data-intro-swipe tabindex="0" role="group" aria-label="Picture ${step + 1} of ${juniorIntro.length}" aria-describedby="junior-intro-hint" aria-keyshortcuts="ArrowLeft ArrowRight">
+      <img class="activation-cub" src="assets/characters/lion-cub.webp" alt="" draggable="false">
+      <p data-intro-text><span aria-hidden="true">${picture.icon}</span> ${picture.text}</p>
+      <span class="badge">Picture ${step + 1} of ${juniorIntro.length}</span>
+    </div>
+    <p class="small-copy muted" id="junior-intro-hint">Swipe left for the next picture or right to go back.</p>
+    <div class="child-home-options">${listenButton()}</div>
+    <p class="read-aloud-message" role="status"></p>` :
+    `<img class="activation-cub" src="assets/characters/lion-cub.webp" alt="CoinCub lion guide">
+     <p>Your ${versionLabel(selectedVersion())} money journey starts here.</p>`}
   </section>`, "", true,
-  `<button class="button full" data-action="activate-child">${junior && step < intro.length - 1 ? "Next picture" : "Go to my home"}</button>`);
+  `<button class="button full" data-action="activate-child">${junior && step < juniorIntro.length - 1 ? "Next picture" : "Go to my home"}</button>`);
 }
 
 function jarOptions(child, keys = jarKeys(child)) {
@@ -1767,6 +1832,8 @@ function saveFamily() {
 }
 
 function render() {
+  stopReadAloud();
+  state.children.forEach(updateChildVersion);
   saveFamily();
   const activeScreen = templates[state.current] || P3;
   const review = new URLSearchParams(location.search).has("review");
@@ -1810,7 +1877,7 @@ function stopReadAloud() {
   window.speechSynthesis.cancel();
 }
 
-function readJuniorHome(button) {
+function readJuniorScreen(button) {
   const message = app.querySelector(".read-aloud-message");
   const setListening = (listening) => {
     button.setAttribute("aria-pressed", String(listening));
@@ -1827,8 +1894,15 @@ function readJuniorHome(button) {
   const child = activeChild();
   const jars = jarKeys(child).map((key) => `${jarName(child, key)}: ${child.jars[key]} shillings.`);
   const goal = child.goal;
-  const narration = [`Hi, ${child.name}! You have ${totalBalance()} Kenyan shillings in your jars.`,
+  let narration = [`Hi, ${child.name}! You have ${totalBalance()} Kenyan shillings in your jars.`,
     ...jars, `You have saved ${goal.saved} of ${goal.target} shillings for ${goal.title}.`].join(" ");
+  if (state.current === "K10") {
+    narration = juniorIntro[state.introStep || 0].text;
+  } else if (state.current === "K6") {
+    const tipList = activeTips();
+    const tip = tipList[state.tipIndex % tipList.length];
+    narration = [tip.title + ".", tip.text, tip.question, ...tip.options.map((option) => `${option}.`)].filter(Boolean).join(" ");
+  }
   const synth = window.speechSynthesis;
   const voices = synth.getVoices();
   const english = voices.filter((voice) => /^en\b/i.test(voice.lang));
@@ -1874,6 +1948,15 @@ function answerGame(choice, restoreFocus = false) {
 
 let swipeGesture = null;
 
+function stepJuniorIntro(direction, focusSelector) {
+  const step = (state.introStep || 0) + direction;
+  if (step < 0 || step >= juniorIntro.length) return false;
+  state.introStep = step;
+  render();
+  if (focusSelector) app.querySelector(focusSelector)?.focus();
+  return true;
+}
+
 function commitCardSwipe(card, direction, restoreFocus = false) {
   if (card.classList.contains("swipe-departing")) return;
   const finish = () => {
@@ -1893,7 +1976,7 @@ function commitCardSwipe(card, direction, restoreFocus = false) {
 }
 
 app.addEventListener("pointerdown", (event) => {
-  const card = event.target.closest("[data-swipe-card]");
+  const card = event.target.closest("[data-swipe-card], [data-intro-swipe]");
   if (!card || !event.isPrimary || event.button !== 0 || card.classList.contains("swipe-departing")) return;
   swipeGesture = { card, pointer: event.pointerId, x: event.clientX, y: event.clientY };
   card.setPointerCapture(event.pointerId);
@@ -1903,6 +1986,7 @@ app.addEventListener("pointerdown", (event) => {
 app.addEventListener("pointermove", (event) => {
   if (swipeGesture?.pointer !== event.pointerId) return;
   const { card, x } = swipeGesture;
+  if (card.hasAttribute("data-intro-swipe")) return;
   const distance = event.clientX - x;
   card.style.setProperty("--swipe-x", `${distance}px`);
   card.style.setProperty("--swipe-turn", `${Math.max(-14, Math.min(14, distance / 12))}deg`);
@@ -1916,7 +2000,8 @@ function releaseSwipe(event) {
   const distance = event.clientX - x;
   card.classList.remove("swipe-dragging");
   if (event.type === "pointerup" && Math.abs(distance) >= 48 && Math.abs(distance) > Math.abs(event.clientY - y)) {
-    commitCardSwipe(card, distance < 0 ? "left" : "right");
+    if (card.hasAttribute("data-intro-swipe")) stepJuniorIntro(distance < 0 ? 1 : -1);
+    else commitCardSwipe(card, distance < 0 ? "left" : "right");
     return;
   }
   card.style.removeProperty("--swipe-x");
@@ -1928,10 +2013,12 @@ app.addEventListener("pointerup", releaseSwipe);
 app.addEventListener("pointercancel", releaseSwipe);
 app.addEventListener("lostpointercapture", releaseSwipe);
 app.addEventListener("keydown", (event) => {
-  const card = event.target.closest("[data-swipe-card]");
+  const card = event.target.closest("[data-swipe-card], [data-intro-swipe]");
   if (!card || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
   event.preventDefault();
-  commitCardSwipe(card, event.key === "ArrowLeft" ? "left" : "right", true);
+  const left = event.key === "ArrowLeft";
+  if (card.hasAttribute("data-intro-swipe")) stepJuniorIntro(left ? 1 : -1, "[data-intro-swipe]");
+  else commitCardSwipe(card, left ? "left" : "right", true);
 });
 
 app.addEventListener("error", (event) => {
@@ -1944,6 +2031,12 @@ app.addEventListener("error", (event) => {
 
 app.addEventListener("click", (event) => {
   const control = event.target.closest("button");
+  if (control?.hasAttribute("data-dismiss-version") && state.parentLoggedIn) {
+    const child = state.children.find((entry) => entry.name === control.dataset.dismissVersion);
+    if (child) delete child.versionNotice;
+    render();
+    return;
+  }
   if (control?.hasAttribute("data-jar") && state.childLoggedIn) {
     state.jarKey = control.dataset.jar;
     navigate("K7");
@@ -2079,7 +2172,7 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (action === "read-screen") {
-    readJuniorHome(control);
+    readJuniorScreen(control);
     return;
   }
   if (action === "leave-game") {
@@ -2092,13 +2185,13 @@ app.addEventListener("click", (event) => {
     navigate("K6");
   }
   if (action === "activate-child" && state.childLoggedIn) {
-    if (selectedVersion() === "junior" && (state.introStep || 0) < 2) {
-      state.introStep = (state.introStep || 0) + 1;
-      render();
-    } else {
-      activeChild().activated = true;
-      navigate("K2");
-    }
+    if (selectedVersion() === "junior" && stepJuniorIntro(1, '[data-action="activate-child"]')) return;
+    activeChild().activated = true;
+    navigate("K2");
+  }
+  if (action === "dismiss-child-version" && state.childLoggedIn) {
+    delete activeChild().childVersionNotice;
+    render();
   }
   if (action === "send-request" && state.requestDraft) {
     if (!submitRequest(activeChild(), state.requestDraft)) {

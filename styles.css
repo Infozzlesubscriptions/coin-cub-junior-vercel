@@ -3116,6 +3116,8 @@ label.pin-reset-profile { cursor: pointer; }
 .phone .screen .small-copy { font-size: max(0.875rem, 14px); }
 .phone .screen .demo-ribbon, .demo-ribbon { background: var(--navy); color: #ffdc84; }
 .activation-cub { display: block; width: min(160px, 55%); margin-inline: auto; }
+.junior-intro-picture { text-align: center; touch-action: pan-y; user-select: none; }
+.junior-intro-picture p { margin-block: 8px; }
 .goal-summary, .game-tile { display: grid; gap: 4px; text-align: start; }
 .swipe-instructions { margin: 4px 0; }
 .swipe-game { display: grid; gap: 10px; justify-items: center; }
