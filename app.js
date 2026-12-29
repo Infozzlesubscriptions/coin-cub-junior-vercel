@@ -1709,7 +1709,7 @@ function startGuidedPreview() {
         </ol>
         <p class="panel-copy">Sample PINs: Guardian <strong>1234</strong> · Amani <strong>1111</strong> · Baraka <strong>2222</strong> · Nia <strong>3333</strong>.</p>
         <nav aria-label="Prototype screens">
-          <p class="review-nav-note">Screen shortcuts respect sign-in and PIN requirements.</p>
+          <p class="review-nav-note">Click any screen to try it with a sample family. No PIN needed for these shortcuts.</p>
           ${sideNavigation()}
         </nav>
       </aside>
@@ -1802,6 +1802,29 @@ function restoreFamily(family) {
   state.taskLibrary = family.taskLibrary;
   state.rewardFunds = family.rewardFunds;
   if (state.children.length) selectChild(state.children[0].name);
+}
+
+function startTemporaryDemo() {
+  state.temporaryDemo = true;
+  restoreFamily({ guardianAccount: { ...demoGuardian }, children: initialChildren(), demoFamily: true });
+}
+
+function navigateReviewScreen(code) {
+  if (["P0", "P1", "K1"].includes(code)) {
+    if (code === "P1") state.childLoggedIn = false;
+    navigate(code);
+    return;
+  }
+  if (!state.temporaryDemo || !state.children.length) startTemporaryDemo();
+  state.childLoggedIn = isChildScreen(code);
+  state.parentLoggedIn = !state.childLoggedIn;
+  state.guardianReturn = state.childLoggedIn;
+  if (state.childLoggedIn) {
+    if (!activeChild()) selectChild(state.children[0].name);
+    if (code === "K10") state.introStep = 0;
+    else activeChild().activated = true;
+  }
+  navigate(code);
 }
 
 let lastSavedFamily = "";
@@ -2278,8 +2301,8 @@ app.addEventListener("click", (event) => {
     state.temporaryDemo = state.temporaryDemo || state.guardianReturn ||
       Boolean(state.parentAccount && !state.demoFamily) ||
       Boolean(family && (!family.demoFamily || family.guardianAccount.pin !== demoGuardian.pin));
-    if (state.temporaryDemo) {
-      restoreFamily({ guardianAccount: { ...demoGuardian }, children: initialChildren(), demoFamily: true });
+    if (state.temporaryDemo || (appOnly && window.parent !== window)) {
+      startTemporaryDemo();
     } else if (family) {
       restoreFamily(family);
     }
@@ -2763,7 +2786,7 @@ if (!appOnly && (desktopReview || (previewParams.has("review") && matchMedia("(m
     window.addEventListener("message", (event) => {
       if (event.source !== window.parent || event.origin !== location.origin) return;
       const code = event.data?.reviewNavigate;
-      if (Object.hasOwn(templates, code)) navigate(code);
+      if (Object.hasOwn(templates, code)) navigateReviewScreen(code);
     });
   }
 

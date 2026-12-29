@@ -39,7 +39,7 @@ The welcome and sign-in screens, preview sidebar, and browser tab icon use the t
 
 The character artwork under `assets/characters` was generated specifically as original concept art for this prototype. It must still be reviewed and approved by the client before production use. Optimized WebP copies are used in the interface for faster loading while the source PNG files are retained.
 
-On a desktop browser, the preview opens with a left-hand flow guide and Android, iPhone and iPad viewport presets. On phones and tablets it opens directly in the app layout. Append `?review=1` to open the guide on a large screen or `?app=1` to hide it. Review shortcuts do not bypass the PIN gates.
+On a desktop browser, the preview opens with a left-hand flow guide and Android, iPhone and iPad viewport presets. Screen shortcuts open an isolated sample family without a PIN. On phones and tablets the link opens directly in the app layout, where sign-in works normally. Append `?review=1` to open the guide on a large screen or `?app=1` to hide it.
 
 The client-selected palette is applied to guardian and child screens:
 
