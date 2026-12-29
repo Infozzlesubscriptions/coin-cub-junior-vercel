@@ -529,10 +529,6 @@ const screenTrail = [];
 function navigate(code, back = false) {
   stopReadAloud();
   if (state.childLoggedIn && code.startsWith("P") && !state.parentLoggedIn) state.guardianReturn = true;
-  if (code.startsWith("P") && code !== "P0" && state.guardianReturn && !state.parentLoggedIn) {
-    state.guardianReturn = true;
-    code = "P1";
-  }
   if (code.startsWith("K") && code !== "K1" && !state.childLoggedIn) code = "K1";
   if (code.startsWith("K") && code !== "K1" && state.childLoggedIn && !activeChild()?.activated) code = "K10";
   if (code.startsWith("P") && code !== "P0" && code !== "P1" && !state.parentLoggedIn) code = "P1";
@@ -550,8 +546,7 @@ function navigate(code, back = false) {
     state.childLoggedIn = false;
   }
   if (code === "P1") {
-    if (!state.guardianReturn) state.childLoggedIn = false;
-    state.authMode = state.guardianReturn ? "unlock" : "login";
+    state.authMode = state.childLoggedIn ? "unlock" : "login";
     state.authError = "";
   }
   if (code === "P4") {
@@ -2273,7 +2268,14 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "demo-family") {
-    if (state.guardianReturn || (state.parentAccount && (!state.demoFamily || state.parentAccount.pin !== demoGuardian.pin))) return;
+    if (state.childLoggedIn || (state.parentAccount && (!state.demoFamily || state.parentAccount.pin !== demoGuardian.pin))) return;
+    if (state.guardianReturn) {
+      state.authContact = demoGuardian.contact;
+      state.authError = "";
+      render();
+      app.querySelector("#guardian-auth [name='pin']")?.focus();
+      return;
+    }
     const family = findGuardianFamily(demoGuardian.contact);
     if (family) {
       if (!family.demoFamily || family.guardianAccount.pin !== demoGuardian.pin) {
@@ -2393,7 +2395,7 @@ app.addEventListener("submit", (event) => {
     state.authContact = String(fields.get("contact") || "").trim();
     const contact = guardianContact(state.authContact);
     const returning = state.guardianReturn;
-    const family = returning && contact !== guardianContact(state.parentAccount?.contact) ? null : findGuardianFamily(contact);
+    const family = state.childLoggedIn && contact !== guardianContact(state.parentAccount?.contact) ? null : findGuardianFamily(contact);
     const account = family?.guardianAccount;
     const code = String(fields.get("recoveryCode") || "").trim().toUpperCase();
     const pin = String(fields.get("newPin") || "");
