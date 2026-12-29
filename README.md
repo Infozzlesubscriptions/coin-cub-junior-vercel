@@ -1,6 +1,6 @@
-# CoinCub Junior visual prototype
+# CoinCub family visual prototype
 
-This is a local, browser-based design prototype for understanding the 15 screens and core flows described in the CoinCub Junior prototype brief.
+This is a local browser-based design prototype for reviewing the CoinCub developer guide v2.0 (17 December 2026). The older build brief is superseded where it conflicts.
 
 It is **not** the production Android app. It has no backend, real authentication, payment connection, analytics or real data.
 
@@ -23,24 +23,25 @@ No package installation is required.
 
 ## Included
 
-- All 8 parent screens
-- All 7 child screens
-- Parent and child navigation
-- Interactive top-up flow
-- Task completion and approval
-- Jar controls and transfer approval
-- Savings goal, giving and money-tip interactions
-- Responsive phone preview
+- Guardian welcome, local profile setup, identity/product overview, and family dashboard.
+- Junior, CoinCub and Roar experiences with shared-device activation, PIN checks and Home / Earn / Goals / Play.
+- Per-child demo jars, top-ups, transaction history, goals, allowances and task assignments.
+- One guardian inbox for spending, jar moves, offline giving, sibling transfers, goal contributions and task reviews.
+- Five task templates, including KSh 0 tasks; six play-money mini-games; 18 tips per version.
+- Sample family: guardian PIN `1234`; Amani `1111`, Baraka `2222`, Nia `3333`.
+- Guardian PIN recovery uses a code saved from setup or **Settings**. The sample family starts with `demo@example.com` and recovery code `DEMO-COINCUB`. After a successful reset, sign in and save the new recovery code from Settings. Children ask a guardian to reset their PIN from Settings.
+
+Demo accounts and their family records persist in **localStorage** for this browser and preview link, including PINs in plain text. Accounts are separate on `localhost` and the Wi-Fi preview. Use invented details only. Identity verification, OTP delivery, regulated financial products, provider settlement and the server-authorised ledger are outside the local prototype. Allowance runs are manual simulations; repeat rules and target dates are captured for review.
 
 ## Important design note
 
-The supplied CoinCub Junior logo is used without redrawing, recolouring, stretching or cropping it. The mobile welcome screen uses the background-free version at `assets/coincub-logo-transparent.png`.
+The welcome and sign-in screens, preview sidebar, and browser tab icon use the transparent CoinCub Junior logo at `assets/coincub-logo-transparent.png`.
 
 The character artwork under `assets/characters` was generated specifically as original concept art for this prototype. It must still be reviewed and approved by the client before production use. Optimized WebP copies are used in the interface for faster loading while the source PNG files are retained.
 
-On mobile, use the Parent/Child switch, previous/next arrows, or the current-screen menu to review every prototype screen.
+On a desktop browser, the preview opens with a left-hand flow guide and Android, iPhone and iPad viewport presets. On phones and tablets it opens directly in the app layout. Append `?review=1` to open the guide on a large screen or `?app=1` to hide it. Review shortcuts do not bypass the PIN gates.
 
-The current client-selected palette is applied to parent and child screens:
+The client-selected palette is applied to guardian and child screens:
 
 - Primary teal `#0B9F94`
 - Dark teal `#08786F`
