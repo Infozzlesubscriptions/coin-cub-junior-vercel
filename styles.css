@@ -3245,6 +3245,29 @@ label.pin-reset-profile { cursor: pointer; }
   background: #fff;
 }
 
+.older-child-header {
+  position: relative;
+  margin-bottom: 22px;
+}
+
+.older-child-header .cub-hero {
+  margin-bottom: 0;
+  padding-block-start: 43px;
+}
+
+.older-child-header .cub-hero::after { display: none; }
+
+.older-child-header .child-home-options {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+}
+
+.older-child-home .older-child-content { gap: 18px; }
+.older-child-money-action { margin-block: 4px; }
+.older-child-home .older-child-tip { padding-block: 16px; }
+
 .child-home-menu button,
 .junior-updates button {
   min-height: 48px;

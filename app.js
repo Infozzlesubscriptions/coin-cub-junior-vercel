@@ -22,7 +22,7 @@ const screens = {
     ["K7", "Jar detail and move money"],
     ["K8", "Request status"],
     ["K9", "Play"],
-    ["K10", "Child activation"]
+    ["K10", "Junior introduction"]
   ]
 };
 
@@ -104,6 +104,7 @@ const state = {
   parentAccount: null,
   parentLoggedIn: false,
   childLoggedIn: false,
+  firstChildWelcome: false,
   demoFamily: false,
   temporaryDemo: false,
   parentName: "Grace",
@@ -531,7 +532,11 @@ function navigate(code, back = false) {
   stopReadAloud();
   if (state.childLoggedIn && code.startsWith("P") && !state.parentLoggedIn) state.guardianReturn = true;
   if (code.startsWith("K") && code !== "K1" && !state.childLoggedIn) code = "K1";
-  if (code.startsWith("K") && code !== "K1" && state.childLoggedIn && !activeChild()?.activated) code = "K10";
+  if (code.startsWith("K") && code !== "K1" && state.childLoggedIn) {
+    const child = activeChild();
+    if (versionForChild(child) === "junior" && !child.activated) code = "K10";
+    else if (code === "K10" && versionForChild(child) !== "junior") code = "K2";
+  }
   if (code.startsWith("P") && code !== "P0" && code !== "P1" && !state.parentLoggedIn) code = "P1";
   if (code === "K1") {
     state.parentLoggedIn = false;
@@ -567,6 +572,7 @@ function navigate(code, back = false) {
     if (previous === -1) screenTrail.push(state.current);
     else screenTrail.splice(previous);
   }
+  if (code !== "K2") state.firstChildWelcome = false;
   state.current = code;
   state.previewMode = isChildScreen(code) ? "child" : "parent";
   state.openSelect = null;
@@ -1396,22 +1402,24 @@ function K2() {
     return totals;
   }, { income: 0, outgoing: 0 });
   return phoneShell(
-    `<section class="screen with-nav">
+    `<section class="screen with-nav older-child-home">
+      <div class="older-child-header">
        <div class="cub-hero">
          <div class="cub-copy">
             <span class="eyebrow">${versionLabel(version)}</span>
-            <h2 class="screen-title">Habari, ${escapeHtml(state.selectedChild)}!</h2>
+             <h2 class="screen-title">${state.firstChildWelcome ? "Welcome" : "Habari"}, ${escapeHtml(child.name)}!</h2>
              <span class="cub-message">${copy.greeting}</span>
         </div>
           <div class="cub-character"><img src="${activeAvatar.src}" alt="${activeAvatar.alt}" /></div>
         </div>
         ${childHomeOptions()}
+      </div>
         ${child.childVersionNotice === version ? `<div class="celebration">
           <strong>🎉 You’ve grown up a level!</strong>
           <span>Welcome to ${versionLabel(version)}. Your money, goals and badges are still here.</span>
           <button type="button" class="button outline small" data-action="dismiss-child-version">Got it</button>
         </div>` : ""}
-        <div class="stack">
+        <div class="stack older-child-content">
            <div class="hero-balance balance-card"><span class="muted">Total balance</span><span class="amount">${formatMoney(totalBalance())}</span><span>Spendable: ${formatMoney(available(child, "spend"))}</span></div>
          ${version === "roar" ? `<div class="card version-feature"><span class="eyebrow">Your plan</span><strong>Build a goal. Check your progress. Make thoughtful choices.</strong><button class="button small" data-go="K4">View goal →</button></div>` : version === "coincub" ? `<div class="card version-feature"><span class="eyebrow">This week's challenge</span><strong>Can you save before you spend?</strong><button class="button small" data-go="K3">See my tasks →</button></div>` : ""}
         <div class="jar-grid">
@@ -1420,8 +1428,8 @@ function K2() {
          <button class="card goal-summary" data-go="K4"><strong>🎯 Saving for: ${escapeHtml(child.goal.title)}</strong><span>${formatMoney(child.goal.saved)} of ${formatMoney(child.goal.target)}</span></button>
          ${pending.map((item) => `<button class="status warning" data-request="${escapeHtml(item.id)}">⏳ Waiting for your guardian · ${escapeHtml(requestLabel(child, item))}</button>`).join("")}
          ${latest ? `<button class="status info" data-request="${escapeHtml(latest.id)}">${latest.status === "completed" ? "Your guardian said yes!" : "Not this time"} →</button>` : ""}
-          <button class="button secondary full" data-go="K7">Move or pay money</button>
-          <button class="card highlight" data-action="daily-tip">💡 Tip of the day · ${escapeHtml(activeTips()[dailyTipIndex()].title)}</button>
+           <button class="button secondary full older-child-money-action" data-go="K7">Move or pay money</button>
+           <button class="card highlight older-child-tip" data-action="daily-tip">💡 Tip of the day · ${escapeHtml(activeTips()[dailyTipIndex()].title)}</button>
          ${version === "roar" ? `<div class="card stack"><strong>Monthly cash flow</strong><div class="row between"><span>Money in</span><strong>${formatMoney(cashflow.income)}</strong></div><div class="row between"><span>Money out</span><strong>${formatMoney(cashflow.outgoing)}</strong></div></div>` : ""}
       </div>
     </section>`,
@@ -1572,23 +1580,20 @@ const juniorIntro = [
 
 function K10() {
   const child = activeChild();
-  const junior = selectedVersion() === "junior";
   const step = state.introStep || 0;
   const picture = juniorIntro[step];
   return phoneShell(`<section class="screen stack">
     <h2 class="screen-title">Welcome to CoinCub, ${escapeHtml(child.name)}!</h2>
-    ${junior ? `<div class="card junior-intro-picture" data-intro-swipe tabindex="0" role="group" aria-label="Picture ${step + 1} of ${juniorIntro.length}" aria-describedby="junior-intro-hint" aria-keyshortcuts="ArrowLeft ArrowRight">
+    <div class="card junior-intro-picture" data-intro-swipe tabindex="0" role="group" aria-label="Picture ${step + 1} of ${juniorIntro.length}" aria-describedby="junior-intro-hint" aria-keyshortcuts="ArrowLeft ArrowRight">
       <img class="activation-cub" src="assets/characters/lion-cub.webp" alt="" draggable="false">
       <p data-intro-text><span aria-hidden="true">${picture.icon}</span> ${picture.text}</p>
       <span class="badge">Picture ${step + 1} of ${juniorIntro.length}</span>
     </div>
     <p class="small-copy muted" id="junior-intro-hint">Swipe left for the next picture or right to go back.</p>
     <div class="child-home-options">${listenButton()}</div>
-    <p class="read-aloud-message" role="status"></p>` :
-    `<img class="activation-cub" src="assets/characters/lion-cub.webp" alt="CoinCub lion guide">
-     <p>Your ${versionLabel(selectedVersion())} money journey starts here.</p>`}
+    <p class="read-aloud-message" role="status"></p>
   </section>`, "", true,
-  `<button class="button full" data-action="activate-child">${junior && step < juniorIntro.length - 1 ? "Next picture" : "Go to my home"}</button>`);
+  `<button class="button full" data-action="activate-child">${step < juniorIntro.length - 1 ? "Next picture" : "Go to my home"}</button>`);
 }
 
 function jarOptions(child, keys = jarKeys(child)) {
@@ -1821,8 +1826,12 @@ function navigateReviewScreen(code) {
   state.guardianReturn = state.childLoggedIn;
   if (state.childLoggedIn) {
     if (!activeChild()) selectChild(state.children[0].name);
-    if (code === "K10") state.introStep = 0;
-    else activeChild().activated = true;
+    if (code === "K10") {
+      if (!state.children.some((child) => versionForChild(child) === "junior")) startTemporaryDemo();
+      selectChild(state.children.find((child) => versionForChild(child) === "junior").name);
+      state.guardianReturn = true;
+      state.introStep = 0;
+    } else activeChild().activated = true;
   }
   navigate(code);
 }
@@ -2661,7 +2670,9 @@ app.addEventListener("submit", (event) => {
     state.tipIndex = dailyTipIndex();
     state.tipAnswer = "";
     state.introStep = 0;
-    navigate(child.activated ? "K2" : "K10");
+    state.firstChildWelcome = !child.activated && versionForChild(child) !== "junior";
+    if (state.firstChildWelcome) child.activated = true;
+    navigate("K2");
     return;
   }
 
