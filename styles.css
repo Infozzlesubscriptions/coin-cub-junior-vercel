@@ -3079,6 +3079,14 @@ label.pin-reset-profile { cursor: pointer; }
 .app-back-button svg { width: 20px; height: 20px; }
 .app-back-button:hover { background: var(--mint-soft); }
 .phone .app-back-row + .screen { padding-block-start: 8px; }
+.junior-screen-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.junior-screen-tools .read-aloud-message { flex: 1; }
+
+.funding-methods { margin: 0; }
+.funding-methods label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.funding-summary { display: grid; gap: 8px; margin: 0; }
+.funding-summary div { display: flex; justify-content: space-between; gap: 10px; }
+.funding-summary dd { margin: 0; font-weight: 800; overflow-wrap: anywhere; text-align: end; }
 
 .phone .screen-actions {
   display: grid;
@@ -3219,6 +3227,7 @@ label.pin-reset-profile { cursor: pointer; }
 .read-aloud-message { margin: 0; color: var(--muted); font-size: 0.875rem; }
 .read-aloud-message:empty { position: absolute; }
 .child-home-options > button,
+.junior-screen-tools .listen-button,
 .child-home-menu > summary {
   display: grid;
   place-items: center;
@@ -3312,7 +3321,7 @@ label.pin-reset-profile { cursor: pointer; }
   font-size: 1.3rem;
 }
 .junior-home .jar-name { font-size: 1rem; }
-.junior-home .jar-value { font-size: 1.2rem; line-height: 1.05; }
+.junior-home .jar-value { font-size: 1.5rem; line-height: 1.05; }
 
 .junior-updates {
   padding: 7px 11px;
@@ -3516,6 +3525,11 @@ label.pin-reset-profile { cursor: pointer; }
 
 .family-activity li + li { border-top: 1px solid var(--family-line); }
 .family-activity strong { flex-shrink: 0; }
+.family-activity > .activity-transaction { display: block; }
+.activity-transaction summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; }
+.activity-transaction summary span::before { content: "▸ "; }
+.activity-transaction details[open] summary span::before { content: "▾ "; }
+.activity-transaction ul { list-style: none; padding: 0; }
 .family-footer { align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
 .family-demo-pins { font-size: 0.875rem; color: var(--family-muted); }
 .family-demo-pins summary { cursor: pointer; padding: 12px 0; }
