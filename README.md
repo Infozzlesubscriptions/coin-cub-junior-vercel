@@ -35,6 +35,8 @@ Demo accounts and their family records persist in **localStorage** for this brow
 
 Guardian signup shows simulated SMS and email codes on screen before PIN setup. The password field is for the signup walkthrough and is never saved. Existing demo accounts can still sign in with their original contact and PIN.
 
+Guardian and child verification status choices are for review. The one-time child invitation works only in the same browser; it expires after ten minutes and also requires the child's PIN. The sample Sharia interest action does not send or register details with any provider.
+
 ## Important design note
 
 The welcome and sign-in screens, preview sidebar, and browser tab icon use the transparent CoinCub Junior logo at `assets/coincub-logo-transparent.png`.

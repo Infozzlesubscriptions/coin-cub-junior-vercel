@@ -10,7 +10,9 @@ const screens = {
     ["P7", "Approve tasks"],
     ["P8", "Settings and controls"],
     ["P9", "Approval inbox"],
-    ["P10", "Identity and product overview"]
+    ["P10", "Identity and product overview"],
+    ["P11", "Child overview"],
+    ["P12", "Child verification and invitation"]
   ],
   child: [
     ["K1", "Child sign in"],
@@ -22,7 +24,8 @@ const screens = {
     ["K7", "Jar detail and move money"],
     ["K8", "Request status"],
     ["K9", "Play"],
-    ["K10", "Junior introduction"]
+    ["K10", "Junior introduction"],
+    ["K11", "Child activation choices"]
   ]
 };
 
@@ -67,6 +70,7 @@ function defaultSplit(version) {
 const demoRecipients = ["School canteen", "Text Book Centre"];
 const demoGuardian = { contact: "demo@example.com", pin: "1234", recoveryCode: "DEMO-COINCUB" };
 const demoStorageKey = "coincub-local-demo-v2";
+const signupDraftKey = `${demoStorageKey}:signup`;
 
 function guardianContact(value) {
   const contact = String(value || "").trim().toLowerCase();
@@ -88,6 +92,10 @@ function guardianMobileKey(mobile) {
 function newRecoveryCode() {
   return Array.from(crypto.getRandomValues(new Uint32Array(2)), (value) =>
     value.toString(16).padStart(8, "0").toUpperCase()).join("-");
+}
+
+function demoCode() {
+  return String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
 }
 
 const initialChildren = () => [
@@ -219,6 +227,8 @@ function prepareChild(child) {
   child.badges ||= [];
   child.goal ||= { title: versionForChild(child) === "junior" ? "Football" : "New bicycle",
     target: versionForChild(child) === "junior" ? 600 : 2000, saved: 0 };
+  child.goal.id ||= "main";
+  child.extraGoals ||= [];
   child.customJars ||= {};
   child.recipients ||= [];
   child.largeAmount ??= demoRules.largeRequest[versionForChild(child)] ?? 500;
@@ -272,6 +282,11 @@ function record(child, key, amount, title, reference = `DEMO-${String(Date.now()
       child.goal.savedInSave = kept;
     } else if (key === (versionForChild(child) === "junior" ? "save" : "wishlist")) {
       child.goal.saved = Math.min(child.goal.saved, child.jars[key] + (child.goal.savedInSave || 0));
+      let remaining = child.jars[key] - (child.goal.saved - (child.goal.savedInSave || 0));
+      if (key === "wishlist") for (const goal of child.extraGoals) {
+        goal.saved = Math.min(goal.saved, Math.max(0, remaining));
+        remaining -= goal.saved;
+      }
     }
   }
   child.history.unshift({ key, jarLabel: jarName(child, key), amount, title, reference, time: Date.now() });
@@ -279,12 +294,15 @@ function record(child, key, amount, title, reference = `DEMO-${String(Date.now()
 }
 
 function requestLabel(child, request) {
+  if (request.type === "help") return "Ask your guardian for help";
+  if (request.type === "add-recipient") return `Ask to allow ${request.to}`;
+  if (request.type === "new-goal") return `Ask for a new goal: ${request.goal.title} (${formatMoney(request.goal.target)})`;
   const amount = formatMoney(request.amount);
   const from = jarName(child, request.from);
   if (request.type === "give") return `Give ${amount} to ${request.to} (offline)`;
   if (request.type === "payment") return `Pay ${amount} to ${request.to} from ${from}`;
   if (request.type === "sibling") return `Send ${amount} to ${request.to} from ${from}`;
-  if (request.type === "goal") return `Add ${amount} to ${child.goal.title} from ${from}`;
+  if (request.type === "goal") return `Add ${amount} to ${request.goalTitle || child.goal.title} from ${from}`;
   return `Move ${amount} from ${from} to ${jarName(child, request.to)}`;
 }
 
@@ -296,9 +314,11 @@ function inbox() {
 }
 
 function submitRequest(child, request) {
-  if (!state.childLoggedIn || !jarKeys(child).includes(request.from) ||
+  if (!state.childLoggedIn) return false;
+  if (request.from && (!jarKeys(child).includes(request.from) ||
       !Number.isSafeInteger(request.amount) || request.amount < 1 ||
-      request.amount > available(child, request.from)) return false;
+      request.amount > available(child, request.from))) return false;
+  if (!request.from && child.requests.some((item) => item.status === "pending" && item.type === request.type)) return false;
   updateChildVersion(child);
   if (request.type === "goal") request.to = child.version === "junior" ? "save" : "wishlist";
   const time = Date.now();
@@ -314,6 +334,8 @@ function selectChild(name) {
   const child = state.children.find((entry) => entry.name === name);
   if (!child) return;
   state.selectedChild = name;
+  state.activeGoalId = child.goal?.id;
+  state.budgetNotice = false;
   state.jars = child.jars;
   state.split = child.split;
   state.jarKey = "spend";
@@ -533,13 +555,19 @@ function escapeHtml(value) {
 
 const screenTrail = [];
 
-function navigate(code, back = false) {
+function confirmChildSettingsExit(code) {
+  return state.current !== "P5" || code === "P5" || !hasUnsavedChildSettings() ||
+    window.confirm("Leave without saving these changes?");
+}
+
+function navigate(code, back = false, confirmed = false) {
+  if (!confirmed && !confirmChildSettingsExit(code)) return false;
   stopReadAloud();
   if (state.childLoggedIn && code.startsWith("P") && !state.parentLoggedIn) state.guardianReturn = true;
   if (code.startsWith("K") && code !== "K1" && !state.childLoggedIn) code = "K1";
   if (code.startsWith("K") && code !== "K1" && state.childLoggedIn) {
     const child = activeChild();
-    if (versionForChild(child) === "junior" && !child.activated) code = "K10";
+    if (code !== "K11" && versionForChild(child) === "junior" && !child.activated) code = "K10";
     else if (code === "K10" && versionForChild(child) !== "junior") code = "K2";
   }
   if (code.startsWith("P") && code !== "P0" && code !== "P1" && !state.parentLoggedIn) code = "P1";
@@ -551,6 +579,7 @@ function navigate(code, back = false) {
     state.requestDraft = null;
     state.requestId = "";
     state.gameIndex = undefined;
+    state.activationInvite = "";
   }
   if (code === "P0") {
     state.parentLoggedIn = false;
@@ -582,6 +611,9 @@ function navigate(code, back = false) {
     else screenTrail.splice(previous);
   }
   if (code !== "K2") state.firstChildWelcome = false;
+  if (code !== "P6") state.editTask = null;
+  if (code !== "P7") state.taskListChild = "";
+  if (code !== "K7") state.showRecipientHelp = false;
   if (code !== "P3") state.childSettingsNotice = "";
   if (code !== "P9") state.inboxNotice = "";
   if (code !== "P10") state.onboardingPreview = "";
@@ -590,6 +622,7 @@ function navigate(code, back = false) {
   state.openSelect = null;
   state.mobileMenuOpen = false;
   render();
+  return true;
 }
 
 function goBack() {
@@ -611,8 +644,10 @@ function goBack() {
       showGuardianSignupStep(previousSignupStep);
       return;
     }
-    if (state.authMode === "signup") state.guardianSignup = null;
+    if (state.authMode === "signup") clearSignupDraft();
     navigate(["signup", "recover"].includes(state.authMode) ? "P1" : state.authMode === "unlock" ? "K2" : "P0");
+  } else if (state.current === "K11") {
+    navigate("K1");
   } else if (state.current === "K1") {
     navigate("P0");
   } else if (state.current === "K10") {
@@ -621,7 +656,8 @@ function goBack() {
       render();
     } else navigate("K1");
   } else {
-    navigate(screenTrail.pop() || (isChildScreen(state.current) ? "K2" : "P3"), true);
+    const previous = screenTrail.pop();
+    if (!navigate(previous || (isChildScreen(state.current) ? "K2" : "P3"), true) && previous) screenTrail.push(previous);
   }
 }
 
@@ -771,9 +807,10 @@ function childNav(active) {
 
 function phoneShell(content, nav = "", child = false, actions = "") {
   const version = child ? selectedVersion() || "junior" : "";
+  const colour = child && childColours.some(([key]) => key === activeChild()?.colour) ? activeChild().colour : "";
   return `
     <div>
-      <div class="phone ${child ? `child-mode version-${version}` : ""}">
+      <div class="phone ${child ? `child-mode version-${version}` : ""}${colour ? ` child-colour-${colour}` : ""}">
         ${child ? `<div class="demo-ribbon">Demo: not real money · ${versionLabel(version)}</div>` : `<div class="demo-ribbon">Demo: not real money</div>`}
         ${["P0", "P3", "K2"].includes(state.current) ? "" : `<div class="app-back-row${version === "junior" ? " junior-screen-tools" : ""}">
           <button class="app-back-button" type="button" data-action="app-back" aria-label="Back" title="Back">
@@ -814,6 +851,17 @@ function P0() {
           I’m a Child
         </button>
       </div>
+      <button class="pin-help" type="button" data-action="open-discovery">How CoinCub works</button>
+      <dialog id="coincub-discovery" class="demo-dialog" aria-labelledby="discovery-title">
+        <h2 id="discovery-title">Give your child a smarter start with money</h2>
+        <p>Children practise saving, spending, giving and earning. Guardians set the rules and approve every money move.</p>
+        <ul><li><strong>Junior, ages 6–8:</strong> pictures and simple money habits.</li>
+          <li><strong>CoinCub, ages 9–12:</strong> goals, choices and budgeting.</li>
+          <li><strong>Roar, ages 13–17:</strong> planning and real-world money lessons.</li></ul>
+        <p>Standalone and bank-powered products are examples in this demo. No account is opened and no real money moves.</p>
+        <button class="button" type="button" data-go="P1">Get started or sign in</button>
+        <form method="dialog"><button class="pin-help">Close</button></form>
+      </dialog>
       <div class="welcome-mascots" aria-hidden="true">
         <img src="assets/characters/elephant.webp" alt="" />
         <img src="assets/characters/lion-cub.webp" alt="" />
@@ -853,9 +901,34 @@ function showGuardianSignupStep(step) {
   state.authError = "";
   state.recoveryNotice = "";
   if (step === "signup-mobile" || step === "signup-email") {
-    state.guardianSignup.code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+    state.guardianSignup.code = demoCode();
+    state.guardianSignup.expires = Date.now() + 5 * 60 * 1000;
+  }
+  if (state.guardianSignup?.acceptedAt) {
+    try { sessionStorage.setItem(signupDraftKey, JSON.stringify({ step, draft: state.guardianSignup })); } catch { /* Optional in-browser resume. */ }
   }
   render();
+}
+
+function clearSignupDraft() {
+  state.guardianSignup = null;
+  try { sessionStorage.removeItem(signupDraftKey); } catch { /* Optional in-browser resume. */ }
+}
+
+function resumeSignupDraft() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(signupDraftKey) || "null");
+    if (saved?.draft?.acceptedAt && Date.now() - saved.draft.acceptedAt < 60 * 60 * 1000 &&
+        ["signup", "signup-mobile", "signup-change-mobile", "signup-email", "signup-pin"].includes(saved.step)) {
+      state.guardianSignup = saved.draft;
+      state.authMode = saved.step;
+      state.authError = "";
+      render();
+      return;
+    }
+  } catch { /* Invalid or unavailable draft. */ }
+  clearSignupDraft();
+  showGuardianSignupStep("signup");
 }
 
 function guardianSignupScreen() {
@@ -898,7 +971,7 @@ function guardianSignupScreen() {
   return phoneShell(`<section class="screen guardian-auth-screen">
     <h2 class="screen-title">${title}</h2><p class="screen-subtitle">${escapeHtml(caption)}</p>
     <form id="guardian-signup" class="stack" data-guardian-signup>${fields}
-      ${state.authError ? `<p class="status danger" role="alert">${escapeHtml(state.authError)}</p>` : ""}
+      ${state.authError ? `<p id="guardian-signup-error" class="status danger" role="alert">${escapeHtml(state.authError)}</p>` : ""}
     </form>${links}
     ${step === "signup" ? `<dialog id="demo-terms" aria-labelledby="demo-terms-title"><h3 id="demo-terms-title">Demo Terms</h3><p>CoinCub is an interactive preview. All funds and transactions are simulated, and no financial account is opened.</p><form method="dialog"><button class="button">Close</button></form></dialog>
       <dialog id="demo-privacy" aria-labelledby="demo-privacy-title"><h3 id="demo-privacy-title">Demo Privacy Notice</h3><p>Use invented details. The demo saves profiles and PINs in this browser. It does not save the signup password or send SMS or email.</p><form method="dialog"><button class="button">Close</button></form></dialog>` : ""}
@@ -909,10 +982,18 @@ function submitGuardianSignup(fields) {
   const step = state.authMode;
   if (state.current !== "P1" || !step.startsWith("signup")) return;
   const value = (name) => String(fields.get(name) || "").trim();
-  const fail = (message) => {
+  const fail = (message, name) => {
     state.authError = message;
     render();
-    app.querySelector("#guardian-signup [role='alert']")?.scrollIntoView({ block: "nearest" });
+    const error = app.querySelector("#guardian-signup-error");
+    const input = app.querySelector("#guardian-signup")?.elements.namedItem(name || "");
+    if (input && error) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", error.id);
+      input.closest("label")?.after(error);
+      input.focus();
+    }
+    error?.scrollIntoView({ block: "nearest" });
   };
   if (step === "signup") {
     const fullName = value("fullName");
@@ -922,8 +1003,8 @@ function submitGuardianSignup(fields) {
     const acceptedAt = fields.has("accept") ? Date.now() : null;
     state.guardianSignup = { fullName, email, mobile, country, acceptedAt };
     if (!fullName || !country || !value("password") || !acceptedAt) return fail("Complete all fields and accept the demo terms and privacy notice.");
-    if (!email.includes("@")) return fail("Enter a valid email address.");
-    if (!mobile || mobile.includes("@") || (mobile.startsWith("254") && !/^254[17]\d{8}$/.test(mobile))) return fail("Enter a valid mobile number, such as +254 700 000 000.");
+    if (!email.includes("@")) return fail("Enter a valid email address.", "email");
+    if (!mobile || mobile.includes("@") || (mobile.startsWith("254") && !/^254[17]\d{8}$/.test(mobile))) return fail("Enter a valid mobile number, such as +254 700 000 000.", "mobile");
     if (email === demoGuardian.contact || findGuardianFamily(email) || findGuardianFamily(mobile)) return fail("That email or mobile number is already registered. Go back to sign in.");
     showGuardianSignupStep("signup-mobile");
     return;
@@ -939,18 +1020,19 @@ function submitGuardianSignup(fields) {
     return;
   }
   if (step === "signup-mobile" || step === "signup-email") {
-    if (value("code") !== draft.code) return fail("That code didn’t match. Try again or resend it.");
+    if (draft.expires <= Date.now()) return fail("That code expired. Choose Resend code for a new one.", "code");
+    if (value("code") !== draft.code) return fail("That code didn’t match. Try again or resend it.", "code");
     showGuardianSignupStep(step === "signup-mobile" ? "signup-email" : "signup-pin");
     return;
   }
   const pin = value("pin");
-  if (!/^\d{4}$/.test(pin) || pin !== value("confirmPin")) return fail("Enter the same four-digit PIN in both fields.");
+  if (!/^\d{4}$/.test(pin) || pin !== value("confirmPin")) return fail("Enter the same four-digit PIN in both fields.", "confirmPin");
   if (findGuardianFamily(draft.email) || findGuardianFamily(draft.mobile)) return fail("That email or mobile number is already registered. Go back to sign in.");
   state.temporaryDemo = false;
   state.parentName = draft.fullName.split(/\s+/)[0];
   state.parentAccount = { contact: draft.email, fullName: draft.fullName, mobile: draft.mobile,
     country: draft.country, acceptedAt: draft.acceptedAt, consentVersion: "demo-v1", pin, recoveryCode: newRecoveryCode() };
-  state.guardianSignup = null;
+  clearSignupDraft();
   state.children = [];
   state.demoFamily = false;
   state.taskLibrary = undefined;
@@ -999,7 +1081,7 @@ function P2() {
     </section>`,
     parentNav("home"),
     false,
-    `<button class="button full" type="submit" form="add-child" name="next" value="setup">Save child & set up jars</button>
+    `<button class="button full" type="submit" form="add-child" name="next" value="setup">Save child & review setup</button>
      <button class="button outline full" type="submit" form="add-child" name="next" value="another">Save & add another child</button>`
   );
 }
@@ -1024,8 +1106,54 @@ function childSummary(child, waiting) {
         <span class="family-goal-label"><span>${escapeHtml(child.goal.title)}</span><strong>${progress}%</strong></span>
         <span class="family-goal-track" aria-label="Goal progress: ${progress}%"><span style="width:${progress}%"></span></span>
       </span>` : `<span class="family-child-status">Set up jars and money rules</span>`}
-      ${waiting ? `<span class="family-child-status">${waiting} ${waiting === 1 ? "item" : "items"} waiting for you</span>` : ""}
+       <span class="family-child-status">Provider preview: ${escapeHtml(child.providerStatus || "Draft")}${waiting ? ` · ${waiting} waiting` : ""}</span>
     </button>`;
+}
+
+function P11() {
+  const child = activeChild();
+  if (!child) return phoneShell(`<section class="screen stack"><h2 class="screen-title">Child overview</h2><button class="button" data-go="P2">Add a child</button></section>`, parentNav("home"));
+  return phoneShell(`<section class="screen stack">
+    <h2 class="screen-title">${escapeHtml(child.name)}</h2>
+    <p class="screen-subtitle">${versionLabel(versionForChild(child))} · Demo family profile</p>
+    <div class="card stack"><strong>${formatMoney(totalBalance(child.jars))} total</strong>
+      <span>${formatMoney(available(child, "spend"))} available to spend</span>
+      <span>Provider preview: ${escapeHtml(child.providerStatus || "Draft")}</span></div>
+    <div class="button-grid"><button class="button" data-action="top-up-this-child">Money · Add funds</button><button class="button outline" data-action="open-this-child-tasks">Tasks</button>
+      <button class="button outline" data-action="open-child-goal-settings">Goals</button><button class="button outline" data-go="P5">Jar and money settings</button></div>
+    <div class="card"><h3>Savings goals</h3><ul>${[child.goal, ...child.extraGoals].map((goal) => `<li>${escapeHtml(goal.title)} · ${formatMoney(goal.saved)} of ${formatMoney(goal.target)}</li>`).join("")}</ul></div>
+    <button class="button outline" data-go="P12">Verification and child access</button>
+    <div class="card"><h3>Recent jar activity</h3>${child.history.length ? `<ul>${child.history.slice(0, 5).map((entry) => `<li>${escapeHtml(entry.title)} · ${entry.amount < 0 ? "−" : "+"}${formatMoney(Math.abs(entry.amount))}</li>`).join("")}</ul>` : "<p>No activity yet.</p>"}</div>
+  </section>`, parentNav("home"));
+}
+
+const childProviderStates = {
+  Draft: "Review the details an approved provider would need before opening an account.",
+  "Verification pending": "The provider would check the child’s profile and guardianship details.",
+  "Submitted to provider": "The sample account application has been sent for review.",
+  "Pending provider approval": "Wait for the provider’s decision. Real funding would stay unavailable.",
+  Active: "This is what provider approval would look like. The demo profile still holds simulated funds only.",
+  Restricted: "The provider would limit account activity and explain what to do next.",
+  Rejected: "Check the supplied information or contact the provider for help.",
+  Closed: "A closed account would no longer accept payments or funding."
+};
+
+function P12() {
+  const child = activeChild();
+  if (!child) return P11();
+  const status = child.providerStatus || "Draft";
+  const invitation = child.invitation?.expires > Date.now() ? child.invitation : null;
+  return phoneShell(`<section class="screen stack">
+    <h2 class="screen-title">Set up ${escapeHtml(child.name)}</h2>
+    <div class="card stack"><strong>Child verification · sample</strong>
+      <p>Providers may request the child’s date of birth, guardianship evidence and consent. This preview doesn’t collect documents or send anything.</p>
+      <label><span class="label">Preview provider status</span><select class="input" name="childProviderStatus">${Object.keys(childProviderStates).map((name) => `<option ${name === status ? "selected" : ""}>${name}</option>`).join("")}</select></label>
+      <p class="status info" role="status">${escapeHtml(childProviderStates[status] || childProviderStates.Draft)}</p></div>
+    <div class="card stack"><strong>Child invitation</strong>
+      <p>Help your child enter this one-time demo code under Child sign in. The demo code works only in this browser. Junior should set up with a guardian.</p>
+      ${invitation ? `<p class="status info">Code: <strong>${invitation.code}</strong> · Expires after 10 minutes</p>` : ""}
+      <button class="button outline" data-action="create-child-invitation">${invitation ? "Replace demo code" : "Create demo code"}</button></div>
+  </section>`, parentNav("home"), false, `<button class="button full" data-go="P5">Continue to jars and allowance</button>`);
 }
 
 function guardianRecoveryScreen() {
@@ -1126,11 +1254,29 @@ function P3() {
         <button class="family-text-action" data-go="K1">Go to child sign-in <span aria-hidden="true">→</span></button>
         ${demoChildren.length ? `<details class="family-demo-pins"><summary>Sample PINs</summary>
           <dl>${demoChildren.map((child) => `<div><dt>${escapeHtml(child.name)}</dt><dd>${escapeHtml(child.pin)}</dd></div>`).join("")}</dl>
-        </details>` : ""}
+         </details>` : ""}
       </div>
     </section>`,
     parentNav("home")
   );
+}
+
+const childColours = [["mint", "Mint"], ["sky", "Sky blue"], ["peach", "Peach"]];
+
+function K11() {
+  const child = activeChild();
+  return phoneShell(`<section class="screen stack">
+    <h2 class="screen-title">Make CoinCub yours</h2>
+    <p class="screen-subtitle">Set up with your guardian.</p>
+    <form id="child-activation" class="stack" data-child-activation>
+      <label class="row"><input type="checkbox" required> I’m ${escapeHtml(child.name)}</label>
+      <fieldset><legend>Pick your animal</legend><div class="picture-choices">
+        ${Object.entries(avatars).map(([key, avatar]) => `<label><input type="radio" name="avatar" value="${key}" ${key === child.avatar ? "checked" : ""} required>
+          <img src="${avatar.src}" alt=""><strong>${avatar.label}</strong></label>`).join("")}
+      </div></fieldset>
+      <fieldset><legend>Pick a colour</legend>${pictureChoices("colour", childColours.map(([key, name]) => [key, "●", name]))}</fieldset>
+    </form>
+  </section>`, "", true, `<button class="button full" type="submit" form="child-activation">Continue</button>`);
 }
 
 function P10() {
@@ -1158,6 +1304,14 @@ function P10() {
         ${Object.keys(outcomes).map((outcome) => `<option ${outcome === status ? "selected" : ""}>${outcome}</option>`).join("")}
       </select></label>
       <div class="card stack" role="status"><strong>${status}</strong><span>${outcomes[status]}</span></div>
+      ${["Not started", "Rejected", "Expired"].includes(status) ? `<button class="button outline" data-identity-step="In progress">Start sample verification</button>` : ""}
+      ${["In progress", "More information needed"].includes(status) ? `<form class="card stack" data-identity-checklist>
+        <strong>Sample evidence checklist</strong>
+        <label class="row"><input type="checkbox" required> Review mock contact and identity details</label>
+        <label class="row"><input type="checkbox" required> Review mock identity and guardianship evidence</label>
+        <button class="button">Submit sample verification</button>
+      </form>` : ""}
+      ${status === "Submitted" ? `<button class="button outline" data-identity-step="Pending review">See pending review</button>` : ""}
     </section>`, "", false, `<button class="button full" data-onboarding-preview="product">Compare sample products</button>`);
   }
   if (state.onboardingPreview === "product") {
@@ -1177,8 +1331,11 @@ function P10() {
       <div class="card stack">
         <strong>${bank ? "Bank-powered" : "Standalone"} · ${sharia ? "Sharia" : "Standard"}</strong>
         <p>${bank ? "A participating bank would provide the account and hold the money." : "An authorised financial-services provider would handle the money. This would not be a bank account."}</p>
-        <p>Provider, fees, protections and terms: to be supplied after approval.</p>
-        ${sharia ? `<p>Sharia-compliant services are being prepared. No returns or profit are promised.</p>` : ""}
+        <details><summary>Provider, fees, protections and terms</summary>
+          <p>Provider: pending approval. Funding channels, fees and protections will appear here once confirmed. No provider terms are available to accept in the demo.</p>
+        </details>
+        ${sharia ? `<p>Sharia-compliant services are being prepared. No returns or profit are promised.</p>
+          ${state.previewShariaInterest ? `<p class="status success" role="status">Sample interest noted for this session. No details were sent.</p>` : `<button class="button outline" data-action="preview-sharia-interest">Register demo interest</button>`}` : ""}
       </div>
       ${review ? `<button class="button outline" data-action="edit-sample-product">Change selection</button>` : ""}
     </section>`, "", false, review ? `<button class="button full" data-go="P2">Continue with demo profiles</button>` : `<button class="button full" data-action="review-sample-product">Review sample selection</button>`);
@@ -1201,6 +1358,8 @@ function P10() {
 
 function P9() {
   const items = inbox();
+  const decisions = state.children.flatMap((child) => (child.decisions || []).map((decision) => ({ ...decision, child: child.name })))
+    .sort((first, second) => second.time - first.time).slice(0, 15);
   return phoneShell(`<section class="screen stack">
     <h2 class="screen-title">Waiting for you <span class="badge">${items.length}</span></h2>
     ${state.inboxNotice ? `<p class="status success" role="status">${escapeHtml(state.inboxNotice)}</p>` : ""}
@@ -1215,13 +1374,17 @@ function P9() {
         <input type="hidden" name="child" value="${escapeHtml(child.name)}"><input type="hidden" name="id" value="${escapeHtml(item.id)}">
         <span class="eyebrow">${escapeHtml(child.name)} · ${versionLabel(versionForChild(child))}</span>
          <strong>${escapeHtml(isRequest ? requestLabel(child, item) : `${item.title} · ${formatMoney(item.reward)}`)}</strong>
-         ${item.time ? `<span class="small-copy muted">${isRequest ? "Money request" : "Task review"} · ${escapeHtml(new Date(item.time).toLocaleString("en-KE"))}</span>` : ""}
+         ${item.time ? `<span class="small-copy muted">${isRequest ? (item.from ? "Money request" : "Child request") : "Task review"} · ${escapeHtml(new Date(item.time).toLocaleString("en-KE"))}</span>` : ""}
         ${large ? `<div class="status danger">Large request · Above ${formatMoney(child.largeAmount)}</div><label><input type="checkbox" name="confirm"> I’ve reviewed the large amount</label>` : ""}
-        ${isRequest ? `<span>${formatMoney(child.jars[item.from])} in ${escapeHtml(jarName(child, item.from))} before approval</span>` : ""}
+         ${isRequest && item.from ? `<span>${formatMoney(child.jars[item.from])} in ${escapeHtml(jarName(child, item.from))} before approval</span>` : ""}
         <label><span class="label">Note to child ${isRequest ? "(optional)" : "(required to return)"}</span><input class="input" name="note" maxlength="160"></label>
         <div class="button-grid"><button class="button" value="approve">Approve</button><button class="button outline" value="decline">${isRequest ? "Not now" : "Send back"}</button></div>
       </form>`;
     }).join("") || `<p class="status info">You’re all caught up.</p>`}
+    <details class="card"><summary>Recent decisions</summary>
+      ${decisions.length ? `<ul>${decisions.map((decision) => `<li>${escapeHtml(decision.child)} · ${escapeHtml(decision.label)}
+        <strong>${escapeHtml(decision.status)}</strong> · ${escapeHtml(new Date(decision.time).toLocaleString("en-KE"))}</li>`).join("")}</ul>` : "<p>No decisions recorded in this view yet.</p>"}
+    </details>
     ${state.inboxError ? `<p class="status danger" role="alert">${escapeHtml(state.inboxError)}</p>` : ""}
   </section>`, parentNav("home"));
 }
@@ -1298,6 +1461,7 @@ function P5() {
        <p class="screen-subtitle">Set up ${versionLabel(selectedVersion())} jars and choose where new money should go.</p>
       <div class="stack">
         <div class="card stack">
+          <h3>Jar split</h3>
           ${rows
             .map(
               (key) => `
@@ -1388,42 +1552,102 @@ function guardianTransferForm() {
 }
 
 function childMoneySettings(child) {
-  return `<form id="child-money-settings" class="card stack" data-child-settings>
-    <strong>Money rules & goal</strong>
-    <label><span class="label">Flag requests over (KSh)</span><input class="input" name="large" type="number" min="0" value="${child.largeAmount}" required></label>
+  return `<form id="child-money-settings" class="stack child-money-settings" data-child-settings data-owner="${escapeHtml(child.name)}">
+    <fieldset class="card stack"><legend>Allowance</legend>
     <label><span class="label">Allowance (KSh)</span><input class="input" name="allowance" type="number" min="0" value="${child.allowance.amount}" required></label>
     <label><span class="label">Frequency</span><select class="input" name="frequency">${["Weekly", "Monthly"].map((value) => `<option ${value === child.allowance.frequency ? "selected" : ""}>${value}</option>`).join("")}</select></label>
-    <label><span class="label">Payment day</span><select class="input" name="day">${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((value) => `<option ${value === child.allowance.day ? "selected" : ""}>${value}</option>`).join("")}</select></label>
+    <label><span class="label">Payment day</span><select class="input" name="day">${allowanceDays.map((value) => `<option ${value === child.allowance.day ? "selected" : ""}>${value}</option>`).join("")}</select></label>
+    <p class="small-copy muted" data-next-allowance>${nextAllowanceLabel(child.allowance)}</p>
+    <button class="button outline" value="run">Save and run demo allowance</button>
+    </fieldset>
+    <fieldset class="card stack"><legend>Savings goal</legend>
     <label><span class="label">Goal name</span><input class="input" name="goal" required maxlength="60" value="${escapeHtml(child.goal.title)}"></label>
     <label><span class="label">Goal target (KSh)</span><input class="input" name="target" type="number" min="1" value="${child.goal.target}" required></label>
     <label><span class="label">Goal target date (optional)</span><input class="input" name="targetDate" type="date" value="${escapeHtml(child.goal.date || "")}"></label>
+    </fieldset>
+    <fieldset class="card stack"><legend>Permissions</legend>
+    <label><span class="label">Flag requests over (KSh)</span><input class="input" name="large" type="number" min="0" value="${child.largeAmount}" required></label>
     <label class="row"><input type="checkbox" name="keepYounger" ${child.holdYounger ? "checked" : ""}> Keep the younger experience one extra year at age 9 or 13</label>
     ${selectedVersion() === "junior" ? "" : `<fieldset><legend>Allowed demo recipients</legend>${demoRecipients.map((name) => `<label class="row"><input type="checkbox" name="recipient" value="${name}" ${child.recipients.includes(name) ? "checked" : ""}> ${name}</label>`).join("")}</fieldset>`}
-    <p class="small-copy muted">Weekly means every selected weekday. Monthly means the first selected weekday of the month. Demo allowances only run when you choose to run them.</p>
-    <button class="button outline" value="run">Save and run demo allowance</button>
+    </fieldset>
   </form>`;
+}
+
+const allowanceDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+function nextAllowanceLabel({ amount, frequency, day }, today = new Date()) {
+  if (!(Number(amount) > 0)) return "No allowance scheduled.";
+  const weekday = (allowanceDays.indexOf(day) + 1) % 7;
+  const next = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (frequency === "Monthly") {
+    next.setDate(1);
+    next.setDate(1 + (weekday - next.getDay() + 7) % 7);
+    if (next.getDate() < today.getDate()) {
+      next.setMonth(next.getMonth() + 1, 1);
+      next.setDate(1 + (weekday - next.getDay() + 7) % 7);
+    }
+  } else next.setDate(next.getDate() + (weekday - next.getDay() + 7) % 7);
+  return `Next scheduled date: ${next.toLocaleDateString("en-KE", { dateStyle: "long" })}. Demo payments run manually.`;
+}
+
+function hasUnsavedChildSettings() {
+  const form = app.querySelector("[data-child-settings]");
+  if (!form || form.dataset.saved) return false;
+  return [...form.querySelectorAll("input, select"), ...app.querySelectorAll("[data-split]")].some((input) => {
+    if (input.type === "checkbox") return input.checked !== input.defaultChecked;
+    if (input instanceof HTMLSelectElement) return input.value !== ([...input.options].find((option) => option.defaultSelected) || input.options[0])?.value;
+    if (input.hasAttribute("data-split")) return input.value !== String(activeChild()?.split[input.dataset.split]);
+    return input.value !== input.defaultValue;
+  });
+}
+
+function redrawJarSetup() {
+  const form = app.querySelector("[data-child-settings]");
+  const values = [...form.querySelectorAll("input, select")].map(({ value, checked }) => ({ value, checked }));
+  const screen = app.querySelector(".phone > .screen");
+  const top = screen.scrollTop;
+  render();
+  app.querySelectorAll("[data-child-settings] input, [data-child-settings] select").forEach((input, index) => {
+    Object.assign(input, values[index]);
+  });
+  refreshAllowanceDate();
+  app.querySelector(".phone > .screen").scrollTop = top;
+}
+
+function refreshAllowanceDate() {
+  const form = app.querySelector("[data-child-settings]");
+  if (!form) return;
+  const { allowance, frequency, day } = form.elements;
+  form.querySelector("[data-next-allowance]").textContent = nextAllowanceLabel({
+    amount: allowance.value, frequency: frequency.value, day: day.value
+  });
 }
 
 function P6() {
   const template = taskLibrary().find((item) => item.id === state.taskTemplate);
+  const editing = state.editTask?.task;
+  const values = editing || template;
   const children = state.children;
+  const selected = editing ? [state.editTask.child] : children.filter((child) => child.name === state.selectedChild);
   return phoneShell(
     `<section class="screen with-nav">
-      <h2 class="screen-title">New task</h2>
+      <h2 class="screen-title">${editing ? "Edit assigned task" : "New task"}</h2>
       <p class="screen-subtitle">A little job, praise and a reward.</p>
-      <div class="chips">${taskLibrary().map((item) => `<button class="chip" data-task-template="${item.id}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.icon)}</button>`).join("")}</div>
+      ${editing ? "" : `<div class="chips">${taskLibrary().map((item) => `<button class="chip" data-task-template="${item.id}" aria-label="${escapeHtml(item.title)}">${escapeHtml(item.icon)}</button>`).join("")}</div>`}
       <form id="save-task" class="stack" data-task-form>
-        <label><span class="label">Task title</span><input class="input" name="title" required maxlength="60" value="${escapeHtml(template?.title || "")}" /></label>
-        <label><span class="label">Optional note</span><textarea class="textarea" name="note" maxlength="160"></textarea></label>
+        <label><span class="label">Task title</span><input class="input" name="title" required maxlength="60" value="${escapeHtml(values?.title || "")}" /></label>
+        <label><span class="label">Picture</span><select class="input" name="icon">${taskPictures.map(([icon, label]) => `<option value="${icon}" ${icon === (values?.icon || "⭐") ? "selected" : ""}>${icon} ${label}</option>`).join("")}</select></label>
+        <label><span class="label">Optional note</span><textarea class="textarea" name="note" maxlength="160">${escapeHtml(editing?.note || "")}</textarea></label>
         <div class="field-grid">
-          <label><span class="label">Reward (KSh 0 is fine)</span><input class="input" name="reward" value="${template?.reward ?? 0}" type="number" min="0" step="1" required /></label>
-          <label><span class="label">Into jar</span><select class="input" name="jar"><option value="save">Save</option><option value="spend">Spend</option><option value="give">Give</option></select></label>
+          <label><span class="label">Reward (KSh 0 is fine)</span><input class="input" name="reward" value="${values?.reward ?? 0}" type="number" min="0" step="1" required /></label>
+          <label><span class="label">Reward destination</span><select class="input" name="jar">${taskJarOptions(selected, editing?.jar || "save")}</select></label>
         </div>
         <div class="field-grid">
-          <label><span class="label">Due date</span><input class="input" name="due" type="date"></label>
-          <label><span class="label">Repeat</span><select class="input" name="repeat">${["Once", "Daily", "Weekly", "School days"].map((repeat) => `<option ${repeat === template?.repeat ? "selected" : ""}>${repeat}</option>`).join("")}</select></label>
+          <label><span class="label">Due date</span><input class="input" name="due" type="date" value="${escapeHtml(editing?.due || "")}"></label>
+          <label><span class="label">Repeat</span><select class="input" name="repeat">${["Once", "Daily", "Weekly", "School days"].map((repeat) => `<option ${repeat === values?.repeat ? "selected" : ""}>${repeat}</option>`).join("")}</select></label>
         </div>
-        <fieldset><legend>For</legend>${children.map((child) => `<label class="row"><input type="checkbox" name="child" value="${escapeHtml(child.name)}" ${child.name === state.selectedChild ? "checked" : ""}> ${escapeHtml(child.name)}</label>`).join("") || "Add a child first."}</fieldset>
+        ${editing ? `<p>For ${escapeHtml(state.editTask.child.name)}</p>` : `<fieldset><legend>For</legend>${children.map((child) => `<label class="row"><input type="checkbox" name="child" value="${escapeHtml(child.name)}" ${selected.includes(child) ? "checked" : ""}> ${escapeHtml(child.name)}</label>`).join("") || "Add a child first."}</fieldset>`}
+        <p class="small-copy muted">Only jars shared by all selected children are shown. Normal split uses each child’s own allocation.</p>
       </form>
     </section>`,
     parentNav("tasks"),
@@ -1433,14 +1657,32 @@ function P6() {
   );
 }
 
+const taskPictures = [["⭐", "Star"], ["🛏️", "Tidy up"], ["📚", "Reading"], ["🍽️", "Kitchen"], ["✏️", "Homework"], ["🌱", "Garden"], ["🐾", "Pets"], ["🎨", "Creative"]];
+
+function taskJarOptions(children, selected) {
+  const first = children[0];
+  const keys = first ? jarKeys(first).filter((key) => children.every((child) => jarKeys(child).includes(key))) : [];
+  return `<option value="split">Use normal split</option>${keys.map((key) => `<option value="${escapeHtml(key)}" ${key === selected ? "selected" : ""}>${escapeHtml(jarName(first, key))}</option>`).join("")}`;
+}
+
 function P7() {
+  const selected = state.children.find((child) => child.name === state.taskListChild);
+  const children = selected ? [selected] : state.children;
   return phoneShell(
     `<section class="screen stack">
       <h2 class="screen-title">Tasks & rewards</h2>
+      ${selected ? `<p class="screen-subtitle">For ${escapeHtml(selected.name)} · <button class="pin-help" type="button" data-action="show-all-tasks">Show all children</button></p>` : ""}
       <button class="button" data-task-template="">Create custom task</button>
       <button class="button outline" data-go="P9">Waiting for you (${inbox().length})</button>
-      <div class="stack">${state.children.flatMap((child) => child.tasks.map((task) =>
-        `<div class="card row between"><span>${escapeHtml(child.name)} · ${escapeHtml(task.title)}</span><span class="badge">${task.status}</span></div>`)).join("")}</div>
+       <div class="stack">${children.flatMap((child) => child.tasks.map((task) =>
+        `<details class="card"><summary>${escapeHtml(child.name)} · ${escapeHtml(task.title)} <span class="badge">${escapeHtml(task.status)}</span></summary>
+          <p>${task.reward ? formatMoney(task.reward) : "No money · earns praise"} · ${escapeHtml(task.repeat || "Once")} · ${task.due ? `Due ${escapeHtml(task.due)}` : "No due date"}</p>
+          ${task.note ? `<p>${escapeHtml(task.note)}</p>` : ""}${task.feedback ? `<p>Guardian note: ${escapeHtml(task.feedback)}</p>` : ""}
+          ${["Assigned", "Returned"].includes(task.status) ? `<div class="button-grid">
+            <button class="button outline" data-manage-task="edit" data-task-id="${escapeHtml(task.id)}" data-task-child="${escapeHtml(child.name)}">Edit task</button>
+            <button class="button outline" data-manage-task="cancel" data-task-id="${escapeHtml(task.id)}" data-task-child="${escapeHtml(child.name)}">Cancel task</button>
+          </div>` : ""}
+        </details>`)).join("")}</div>
       <h3>Ready-made task library</h3>
       ${taskLibrary().map((item) => `<div class="card stack"><strong>${escapeHtml(item.icon)} ${escapeHtml(item.title)} · ${formatMoney(item.reward)}</strong>
       <div class="button-grid"><button class="button outline" data-task-template="${item.id}">Use or edit</button><button class="button outline" data-delete-template="${item.id}">Delete</button></div></div>`).join("")}
@@ -1535,8 +1777,17 @@ function K1() {
         ${state.children.length ? `<details class="pin-help-details">
           <summary class="pin-help">Forgot PIN?</summary>
           <p>Ask your guardian to reset your PIN in <strong>Settings → Reset a child’s PIN</strong>.</p>
-           <button class="pin-help" type="button" data-go="P1">I’m a guardian</button>
-        </details>` : ""}
+            <button class="pin-help" type="button" data-go="P1">I’m a guardian</button>
+         </details>` : ""}
+         ${state.children.length ? `<details class="pin-help-details" ${state.inviteError ? "open" : ""}>
+           <summary class="pin-help">First time? Use a demo invite</summary>
+           <form class="stack" data-child-invite>
+             <label><span class="label">6-digit invite code</span><input class="input" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+             <label><span class="label">Your 4-digit PIN</span><input class="input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+             ${state.inviteError ? `<p class="status danger" role="alert">${escapeHtml(state.inviteError)}</p>` : ""}
+             <button class="button outline">Use invite</button>
+           </form>
+         </details>` : ""}
     </section>`,
     "",
     false,
@@ -1552,7 +1803,7 @@ function jarCard(key, icon, name) {
     wishlist: "var(--wishlist)"
   };
   return `
-    <button class="jar-card" style="--jar:${colours[key] || "var(--teal)"}" data-jar="${escapeHtml(key)}">
+    <button class="jar-card jar-tone-${escapeHtml(key)}" style="--jar:${colours[key] || "var(--teal)"}" data-jar="${escapeHtml(key)}">
       <span class="jar-icon">${icon}</span>
       <span class="jar-name">${escapeHtml(name)}</span>
       <span class="jar-value">${formatMoney(state.jars[key]).replace("KSh ", "")}</span>
@@ -1569,7 +1820,7 @@ function childHomeOptions(readAloud = false) {
   return `<div class="child-home-options">
     ${readAloud ? listenButton() : ""}
     <details class="child-home-menu"><summary aria-label="More options">⋯</summary>
-      <div><button type="button" data-go="P1">Guardian mode</button><button type="button" data-action="child-logout">Sign out</button></div>
+      <div><button type="button" data-action="ask-guardian-help">Ask your guardian for help</button><button type="button" data-go="P1">Guardian mode</button><button type="button" data-action="child-logout">Sign out</button></div>
     </details>
   </div>`;
 }
@@ -1583,7 +1834,7 @@ function juniorHeader(title, actions = "") {
 }
 
 function juniorHome(child, pending, latest) {
-  const jobs = child.tasks.filter((task) => task.status !== "Done").length;
+  const jobs = child.tasks.filter((task) => !["Done", "Cancelled"].includes(task.status)).length;
   const { title, saved, target } = child.goal;
   const progress = Math.min(100, Math.round(saved / target * 100));
   return phoneShell(`<section class="screen junior-home">
@@ -1628,7 +1879,7 @@ function K2() {
   }, { income: 0, outgoing: 0 });
   return phoneShell(
     `<section class="screen with-nav older-child-home">
-      <div class="older-child-header">
+         <div class="older-child-header">
        <div class="cub-hero">
          <div class="cub-copy">
             <span class="eyebrow">${versionLabel(version)}</span>
@@ -1646,22 +1897,33 @@ function K2() {
         </div>` : ""}
         <div class="stack older-child-content">
            <div class="hero-balance balance-card"><span class="muted">Total balance</span><span class="amount">${formatMoney(totalBalance())}</span><span>Spendable: ${formatMoney(available(child, "spend"))}</span></div>
-         ${version === "roar" ? `<div class="card version-feature"><span class="eyebrow">Your plan</span><strong>Build a goal. Check your progress. Make thoughtful choices.</strong><button class="button small" data-go="K4">View goal →</button></div>` : version === "coincub" ? `<div class="card version-feature"><span class="eyebrow">This week's challenge</span><strong>Can you save before you spend?</strong><button class="button small" data-go="K3">See my tasks →</button></div>` : ""}
-        <div class="jar-grid">
-           ${jarKeys(child).map((key) => jarCard(key, standardJars[key]?.[1] || child.customJars[key]?.icon || "🏺", jarName(child, key))).join("")}
-        </div>
+          ${version === "coincub" ? `<div class="card version-feature"><span class="eyebrow">This week's challenge</span><strong>Can you save before you spend?</strong><button class="button small" data-go="K3">See my tasks →</button></div>` : ""}
+         <div class="jar-grid">
+            ${jarKeys(child).map((key) => jarCard(key, standardJars[key]?.[1] || child.customJars[key]?.icon || "🏺", jarName(child, key))).join("")}
+         </div>
+          <button class="button secondary full older-child-money-action" data-go="K7">Move or pay money</button>
          <button class="card goal-summary" data-go="K4"><strong>🎯 Saving for: ${escapeHtml(child.goal.title)}</strong><span>${formatMoney(child.goal.saved)} of ${formatMoney(child.goal.target)}</span></button>
          ${pending.map((item) => `<button class="status warning" data-request="${escapeHtml(item.id)}">⏳ Waiting for your guardian · ${escapeHtml(requestLabel(child, item))}</button>`).join("")}
          ${latest ? `<button class="status info" data-request="${escapeHtml(latest.id)}">${latest.status === "completed" ? "Your guardian said yes!" : "Not this time"} →</button>` : ""}
-           <button class="button secondary full older-child-money-action" data-go="K7">Move or pay money</button>
            <button class="card highlight older-child-tip" data-action="daily-tip">💡 Tip of the day · ${escapeHtml(activeTips()[dailyTipIndex()].title)}</button>
-         ${version === "roar" ? `<div class="card stack"><strong>Monthly cash flow</strong><div class="row between"><span>Money in</span><strong>${formatMoney(cashflow.income)}</strong></div><div class="row between"><span>Money out</span><strong>${formatMoney(cashflow.outgoing)}</strong></div></div>` : ""}
+          ${version === "roar" ? `<div class="card stack"><strong>Monthly cash flow</strong><div class="row between"><span>Money in</span><strong>${formatMoney(cashflow.income)}</strong></div><div class="row between"><span>Money out</span><strong>${formatMoney(cashflow.outgoing)}</strong></div></div>
+            <details class="card" ${state.budgetNotice ? "open" : ""}><summary>Monthly budget plan</summary>
+              <form class="stack" data-budget-plan>
+                <p>Plan what you’d use for each category. Saving this plan doesn’t move money.</p>
+                ${budgetCategories.map(([key, label]) => `<label><span class="label">${label} (KSh)</span><input class="input" name="${key}" type="number" min="0" step="1" value="${child.budget?.[key] || 0}" required></label>`).join("")}
+                <p>Planned total: <strong>${formatMoney(Object.values(child.budget || {}).reduce((total, amount) => total + amount, 0))}</strong></p>
+                ${state.budgetNotice ? `<p class="status success" role="status">Your monthly plan is saved.</p>` : ""}
+                <button class="button outline">Save monthly plan</button>
+              </form>
+            </details>` : ""}
       </div>
     </section>`,
      childNav("home"),
     true
   );
 }
+
+const budgetCategories = [["needs", "Needs"], ["wants", "Wants"], ["saving", "Saving"], ["giving", "Giving"]];
 
 function K3() {
   const child = activeChild();
@@ -1670,7 +1932,7 @@ function K3() {
     ${junior ? juniorHeader("My jobs") : `<header class="child-jobs-heading"><h2 class="screen-title">My tasks</h2></header>`}
     <p class="child-jobs-intro">${junior ? "Do a job, then tap “I did it!”" : "Send finished tasks to your guardian."}</p>
     <ul class="child-job-list">
-      ${child.tasks.map((task) => `<li class="child-job">
+       ${child.tasks.filter((task) => task.status !== "Cancelled").map((task) => `<li class="child-job">
         <span class="child-job-icon" aria-hidden="true">${escapeHtml(task.icon)}</span>
         <div class="child-job-info">
           <strong>${escapeHtml(task.title)}</strong>
@@ -1687,30 +1949,47 @@ function K3() {
 
 function K4() {
   const child = activeChild();
-  const goal = child.goal;
   const junior = selectedVersion() === "junior";
+  const goals = junior ? [child.goal] : [child.goal, ...child.extraGoals];
+  const goal = goals.find((item) => item.id === state.activeGoalId) || child.goal;
   const progress = Math.min(100, Math.round(goal.saved / goal.target * 100));
   return phoneShell(
     `<section class="screen with-nav goal-screen">
-      <h2 class="screen-title">My goal</h2>
+      <h2 class="screen-title">${junior ? "My goal" : "My goals"}</h2>
       <div class="stack">
+        ${goals.length > 1 ? `<label><span class="label">Choose a goal</span><select class="input" name="activeGoal">${goals.map((item) => `<option value="${escapeHtml(item.id)}" ${item === goal ? "selected" : ""}>${escapeHtml(item.title)}</option>`).join("")}</select></label>` : ""}
         <div class="card soft-blue" style="text-align:center">
-          <div class="goal-character"><img src="assets/characters/giraffe.webp" alt="A cheerful giraffe celebrating a savings goal" /></div>
+          <div class="goal-picture" aria-hidden="true">${escapeHtml(goal.icon || (junior ? "⚽" : "🚲"))}</div>
            <h3>${escapeHtml(goal.title)}</h3>
            <div class="amount">${formatMoney(goal.saved)}</div>
-           <div class="muted">of ${formatMoney(goal.target)} · ${progress}%${goal.date ? ` · by ${escapeHtml(goal.date)}` : ""}</div>
+            <div class="muted">of ${formatMoney(goal.target)} · ${progress}%${goal.date ? ` · by ${escapeHtml(goal.date)}` : ""}</div>
           <div class="progress" style="margin:13px 0 8px"><span style="width:${progress}%"></span></div>
+          ${progress < 100 ? `<p>${formatMoney(goal.target - goal.saved)} to go${progress >= 50 ? " · You’re halfway there!" : ""}</p>` : ""}
         </div>
         ${
            progress >= 100
              ? `<div class="celebration"><span class="emoji">🏆</span><strong>You reached your goal!</strong><span class="small-copy">Amazing saving. Ask your guardian what happens next.</span></div>`
-             : `<form id="goal-contribution" class="stack" data-money-request="goal">
-                ${requestAmount(junior, [5, 10, 20], available(child, "spend"))}
+              : `<form id="goal-contribution" class="stack" data-money-request="goal">
+                 <input type="hidden" name="goalId" value="${escapeHtml(goal.id)}">
+                 ${requestAmount(junior, [5, 10, 20], available(child, "spend"))}
               </form>`
         }
          <div class="status info">Goal money goes to ${junior ? "Save" : "Wishlist"} after your guardian approves.
            ${goal.savedInSave ? `${formatMoney(goal.savedInSave)} already saved for this goal stays in your Save jar.` : ""}
          </div>
+         ${selectedVersion() === "roar" && goal.date && goal.saved < goal.target ? `<div class="card"><strong>Monthly saving plan</strong><p>Set aside about ${formatMoney(monthlySaving(goal))} per month to reach this goal by ${escapeHtml(goal.date)}.</p></div>` : ""}
+         <details class="card"><summary>${junior ? "Choose a new goal" : "Request a new goal"}</summary>
+           <form class="stack" data-child-support="new-goal">
+             ${junior ? `<fieldset><legend>Pick a picture</legend>${pictureChoices("preset", [["Football", "⚽", "Football"], ["Bicycle", "🚲", "Bicycle"], ["Books", "📚", "Books"]])}</fieldset>
+               <fieldset><legend>Pick a target</legend>${pictureChoices("target", [300, 600, 1000].map((amount) => [amount, "🪙", formatMoney(amount)]))}</fieldset>` :
+               `<label><span class="label">Goal name</span><input class="input" name="title" maxlength="60" required></label>
+               <label><span class="label">Target (KSh)</span><input class="input" name="target" type="number" min="1" step="1" required></label>
+               <label><span class="label">Target date (optional)</span><input class="input" name="date" type="date"></label>
+               <label><span class="label">Picture</span><select class="input" name="icon">${["🎯", "⚽", "🚲", "📚"].map((icon) => `<option>${icon}</option>`).join("")}</select></label>`}
+             <p class="small-copy muted">${junior ? "If approved, this replaces your current goal. Your jar money stays where it is." : "Your guardian will review the goal before it’s added."}</p>
+             <button class="button outline">Ask your guardian</button>
+           </form>
+         </details>
       </div>
     </section>`,
     childNav("goals"),
@@ -1746,6 +2025,7 @@ function K6() {
   const tipList = activeTips();
   const currentTip = state.tipIndex % tipList.length;
   const activeAvatar = avatarForChild();
+  const junior = selectedVersion() === "junior";
   const copy = versionCopy(selectedVersion());
   return phoneShell(
     `<section class="screen with-nav">
@@ -1753,9 +2033,9 @@ function K6() {
       <p class="screen-subtitle">${copy.tip}</p>
       <div class="stack">
         <div class="tip-card">
-          <span class="tip-illustration"><img src="${activeAvatar.src}" alt="" /></span>
+          ${junior ? "" : `<span class="tip-illustration"><img src="${activeAvatar.src}" alt="" /></span>`}
           <div class="tip-pages">
-            ${tipList.map((tip, index) => tipPage(tip, index === currentTip)).join("")}
+            ${tipList.map((tip, index) => tipPage(tip, index === currentTip, junior ? tip.icon || juniorTipPictures[index - tips.length] : "")).join("")}
           </div>
         </div>
         <div class="row between tip-pagination">
@@ -1770,16 +2050,27 @@ function K6() {
   );
 }
 
-function tipPage(tip, active) {
+function monthlySaving(goal, today = new Date()) {
+  const date = new Date(`${goal.date}T12:00`);
+  const months = Math.max(1, (date.getFullYear() - today.getFullYear()) * 12 + date.getMonth() - today.getMonth() + 1);
+  return Math.ceil((goal.target - goal.saved) / months);
+}
+
+const juniorTipPictures = ["🛒", "🪙", "💵", "⏳", "🛍️", "🧹", "🔒", "🏷️", "🙋", "🧸", "🪙", "🖼️", "📱"];
+const juniorTipAnswers = { "Reach a goal": "🎯", "Spend faster": "🛒", Yes: "👍", No: "✋", Need: "👟", Want: "🎁",
+  "They do": "🌱", Never: "✋", Others: "🤝", Nobody: "✋" };
+
+function tipPage(tip, active, picture) {
   const answer = active ? state.tipAnswer : "";
   const retry = Boolean(tip.correct && answer !== tip.correct);
   const retryMessage = "Try the other choice.";
   return `<div class="tip-page"${active ? "" : " inert"}>
+    ${picture ? `<span class="tip-illustration tip-topic-picture" aria-hidden="true">${picture}</span>` : ""}
     <h3>${tip.title}</h3>
     <p>${tip.text}</p>
     ${tip.question ? `<strong>${tip.question}</strong>
       <div class="button-grid tip-options">
-        ${tip.options.map((option) => `<button class="button ${answer === option ? "" : "outline"}" data-answer="${option}">${option}</button>`).join("")}
+        ${tip.options.map((option) => `<button class="button ${answer === option ? "" : "outline"}" data-answer="${option}">${picture && juniorTipAnswers[option] ? `<span aria-hidden="true">${juniorTipAnswers[option]} </span>` : ""}${option}</button>`).join("")}
       </div>
       <div class="status tip-feedback ${retry ? "info" : "success"}${answer ? "" : " tip-feedback-empty"}">
         <span aria-hidden="true">${retryMessage}</span>
@@ -1790,9 +2081,16 @@ function tipPage(tip, active) {
 
 function requestAmount(tapOnly, options, limit = Infinity) {
   if (!tapOnly) return `<label><span class="label">Amount (KSh)</span><input class="input" name="amount" type="number" min="1" step="1" required></label>`;
-  return `<label><span class="label">Choose an amount</span><select class="input" name="amount" required>
-    <option value="">Choose coins</option>${options.map((amount) => `<option value="${amount}" ${amount > limit ? "disabled" : ""}>${formatMoney(amount)}</option>`).join("")}
-  </select></label>`;
+  return `<fieldset><legend>Choose coins</legend>${pictureChoices("amount", options.map((amount) => [amount, "🪙", formatMoney(amount), amount > limit]))}
+    ${options.every((amount) => amount > limit) ? `<p class="small-copy muted">There isn’t enough available for these amounts.</p>` : ""}
+  </fieldset>`;
+}
+
+function pictureChoices(name, choices) {
+  return `<div class="picture-choices">${choices.map(([value, icon, label, disabled]) => `<label>
+    <input type="radio" name="${name}" value="${escapeHtml(value)}" ${disabled ? "disabled" : "required"}>
+    <span aria-hidden="true">${escapeHtml(icon)}</span><strong>${escapeHtml(label)}</strong>
+  </label>`).join("")}</div>`;
 }
 
 const juniorIntro = [
@@ -1830,26 +2128,35 @@ function K7() {
   return phoneShell(`<section class="screen stack">
     <h2 class="screen-title">${junior ? "My " : ""}${escapeHtml(jarName(child, key))} jar</h2>
     <p class="screen-subtitle">${escapeHtml(standardJars[key]?.[2] || "A jar your guardian made")}</p>
-    <div class="hero-balance"><span class="amount">${formatMoney(child.jars[key])}</span><span>Available: ${formatMoney(available(child, key))}</span>${child.customJars[key]?.target ? `<span>Target: ${formatMoney(child.customJars[key].target)}</span>` : ""}</div>
+    <div class="hero-balance ${junior ? `junior-jar-panel jar-tone-${key}` : ""}">${junior ? `<span class="goal-picture" aria-hidden="true">${standardJars[key]?.[1] || "🏺"}</span>` : ""}
+      <span class="amount">${formatMoney(child.jars[key])}</span><span>Available: ${formatMoney(available(child, key))}</span>${child.customJars[key]?.target ? `<span>Target: ${formatMoney(child.customJars[key].target)}</span>` : ""}</div>
     <div class="card stack"><strong>Jar history</strong>
     ${child.history.filter((entry) => entry.key === key).slice(0, 5).map((entry) => `<div class="row between"><span>${escapeHtml(entry.title)}</span><strong>${entry.amount < 0 ? "−" : "+"}${formatMoney(Math.abs(entry.amount))}</strong></div>`).join("") || "<span>No activity yet.</span>"}</div>
-    <form class="card stack" data-money-request="move"><strong>Move money</strong>
-      <label><span class="label">To jar</span><select class="input" name="to">${jarOptions(child, destinations)}</select></label>
+    <details class="card" name="jar-actions" ${junior ? "" : "open"}><summary>Move money</summary>
+    <form class="stack" data-money-request="move">
+      ${junior ? `<fieldset><legend>To which jar?</legend>${pictureChoices("to", destinations.map((jar) => [jar, standardJars[jar][1], jarName(child, jar)]))}</fieldset>` :
+        `<label><span class="label">To jar</span><select class="input" name="to">${jarOptions(child, destinations)}</select></label>`}
       ${requestAmount(junior, [5, 10, 20, 50], available(child, key))}
       <button class="button">Review jar move</button>
-    </form>
+    </form></details>
     ${key === "give" ? `<button class="button outline" data-go="K5">Give</button>` : ""}
     ${key === "save" || key === "wishlist" ? `<button class="button outline" data-go="K4">My goal</button>` : ""}
     ${key === "spend" && !junior ? `<form class="card stack" data-money-request="payment"><strong>Pay someone</strong>
       ${child.recipients.length ? `<label><span class="label">Registered recipient</span><select class="input" name="to">${child.recipients.map((recipient) => `<option>${escapeHtml(recipient)}</option>`).join("")}</select></label>
-      ${requestAmount(false)}<button class="button">Review payment</button>` : "<span>Ask your guardian to allow a registered place first.</span>"}
+      ${requestAmount(false)}<button class="button">Review payment</button>` : `<span>No registered places are allowed yet.</span><button class="button outline" type="button" data-action="show-recipient-help">Ask your guardian to add a place</button>`}
     </form>` : ""}
-    ${["spend", "give"].includes(key) && siblings.length ? `<form class="card stack" data-money-request="sibling"><strong>Send to a sibling</strong>
-      <label><span class="label">Sibling</span><select class="input" name="to">${siblings.map((entry) => `<option>${escapeHtml(entry.name)}</option>`).join("")}</select></label>
+    ${state.showRecipientHelp && !junior && key === "spend" ? `<form class="card stack" data-child-support="add-recipient">
+      <label><span class="label">Choose a registered place</span><select class="input" name="recipient">${demoRecipients.filter((name) => !child.recipients.includes(name)).map((name) => `<option>${escapeHtml(name)}</option>`).join("")}</select></label>
+      <button class="button outline">Send request</button>
+    </form>` : ""}
+    ${["spend", "give"].includes(key) && siblings.length ? `<details class="card" name="jar-actions"><summary>Send to a sibling</summary>
+    <form class="stack" data-money-request="sibling">
+      ${junior ? `<fieldset><legend>Who is it for?</legend>${pictureChoices("to", siblings.map((entry) => [entry.name, "👋", entry.name]))}</fieldset>` :
+      `<label><span class="label">Sibling</span><select class="input" name="to">${siblings.map((entry) => `<option>${escapeHtml(entry.name)}</option>`).join("")}</select></label>`}
       ${junior ? "" : `<label><span class="label">Message (optional)</span><input class="input" name="reason" maxlength="100"></label>`}
       ${requestAmount(junior, [5, 10, 20, 50], available(child, key))}
       <button class="button">Review sibling transfer</button>
-    </form>` : ""}
+    </form></details>` : ""}
   </section>`, childNav("home"), true);
 }
 
@@ -1863,9 +2170,9 @@ function K8() {
   }[request?.status] || "My requests";
   return phoneShell(`<section class="screen stack">
     <h2 class="screen-title">${title}</h2>
-    ${request ? `<div class="card stack"><strong>${escapeHtml(requestLabel(child, request))}</strong>
-      ${draft ? `<span>Available now: ${formatMoney(available(child, draft.from))}</span><span>Left after approval: ${formatMoney(available(child, draft.from) - draft.amount)}</span>` : ""}
-      ${pending ? `<ol class="request-steps"><li>✓ You asked</li><li>Your guardian checks</li><li>Money moves</li></ol><p>Nothing moves until your guardian says yes.</p>` : ""}
+    ${request ? `<div class="card stack ${selectedVersion() === "junior" && request.from ? `junior-request jar-tone-${escapeHtml(request.from)}` : ""}"><strong>${escapeHtml(requestLabel(child, request))}</strong>
+      ${draft?.from ? `<span>Available now: ${formatMoney(available(child, draft.from))}</span><span>Left after approval: ${formatMoney(available(child, draft.from) - draft.amount)}</span>` : ""}
+      ${pending ? `<ol class="request-steps"><li>✓ You asked</li><li>Your guardian checks</li><li>${request.from ? "Money moves if approved" : "See their answer"}</li></ol><p>${request.from ? "Nothing moves until your guardian says yes." : "You can see your guardian’s answer here."}</p>` : ""}
       ${request.reason ? `<span>Message: ${escapeHtml(request.reason)}</span>` : ""}
       ${request.note ? `<span>Your guardian: ${escapeHtml(request.note)}</span>` : ""}
     </div>` : "<p>No requests yet.</p>"}
@@ -1876,7 +2183,7 @@ function K8() {
     `<button class="button full" data-go="K2">Back home</button>`);
 }
 
-const templates = { P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10 };
+const templates = { P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11 };
 
 function sideNavigation() {
   return Object.entries(screens)
@@ -2047,9 +2354,10 @@ function startTemporaryDemo() {
 }
 
 function navigateReviewScreen(code) {
+  if (!confirmChildSettingsExit(code)) return;
   if (["P0", "P1", "K1"].includes(code)) {
     if (code === "P1") state.childLoggedIn = false;
-    navigate(code);
+    navigate(code, false, true);
     return;
   }
   if (!state.temporaryDemo || !state.children.length) startTemporaryDemo();
@@ -2065,7 +2373,7 @@ function navigateReviewScreen(code) {
       state.introStep = 0;
     } else activeChild().activated = true;
   }
-  navigate(code);
+  navigate(code, false, true);
 }
 
 let lastSavedFamily = "";
@@ -2303,6 +2611,11 @@ app.addEventListener("error", (event) => {
 
 app.addEventListener("click", (event) => {
   const control = event.target.closest("button");
+  if (control?.hasAttribute("data-identity-step") && state.parentLoggedIn && state.current === "P10") {
+    state.previewIdentityStatus = control.dataset.identityStep;
+    render();
+    return;
+  }
   if (control?.hasAttribute("data-onboarding-preview") && state.current === "P10" && state.parentLoggedIn) {
     state.onboardingPreview = control.dataset.onboardingPreview;
     state.reviewSampleProduct = false;
@@ -2342,8 +2655,23 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (control?.hasAttribute("data-task-template") && state.parentLoggedIn) {
+    state.editTask = null;
     state.taskTemplate = control.dataset.taskTemplate;
     navigate("P6");
+    return;
+  }
+  if (control?.hasAttribute("data-manage-task") && state.parentLoggedIn) {
+    const child = state.children.find((entry) => entry.name === control.dataset.taskChild);
+    const task = child?.tasks.find((entry) => entry.id === control.dataset.taskId);
+    if (!task || !["Assigned", "Returned"].includes(task.status)) return;
+    if (control.dataset.manageTask === "edit") {
+      state.taskTemplate = "";
+      state.editTask = { child, task };
+      navigate("P6");
+    } else if (window.confirm(`Cancel “${task.title}” for ${child.name}?`)) {
+      task.status = "Cancelled";
+      render();
+    }
     return;
   }
   if (control?.hasAttribute("data-delete-template") && state.parentLoggedIn) {
@@ -2365,7 +2693,7 @@ app.addEventListener("click", (event) => {
       delete state.splitDraft[key];
       delete child.jars[key];
       delete child.customJars[key];
-      render();
+      redrawJarSetup();
     }
     return;
   }
@@ -2401,7 +2729,7 @@ app.addEventListener("click", (event) => {
   const setupChild = event.target.closest("[data-setup-child]");
   if (setupChild) {
     selectChild(setupChild.dataset.setupChild);
-    navigate("P5");
+    navigate("P11");
     return;
   }
 
@@ -2438,8 +2766,44 @@ app.addEventListener("click", (event) => {
 
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
+  if (action === "open-discovery") {
+    app.querySelector("#coincub-discovery")?.showModal();
+    return;
+  }
+  if (action === "create-child-invitation" && state.parentLoggedIn && activeChild()) {
+    let code;
+    do { code = demoCode(); } while (state.children.some((child) => child.invitation?.code === code));
+    activeChild().invitation = { code, expires: Date.now() + 10 * 60 * 1000 };
+    render();
+    return;
+  }
+  if (action === "top-up-this-child" && state.parentLoggedIn) {
+    state.selections.topupChild = activeChild()?.name;
+    navigate("P4");
+    return;
+  }
+  if (action === "open-child-goal-settings" && state.parentLoggedIn) {
+    navigate("P5");
+    app.querySelector('[name="goal"]')?.focus();
+    return;
+  }
+  if (action === "open-this-child-tasks" && state.parentLoggedIn) {
+    state.taskListChild = activeChild()?.name;
+    navigate("P7");
+    return;
+  }
+  if (action === "show-all-tasks" && state.parentLoggedIn) {
+    state.taskListChild = "";
+    render();
+    return;
+  }
   if (action === "review-sample-product" || action === "edit-sample-product") {
     state.reviewSampleProduct = action === "review-sample-product";
+    render();
+    return;
+  }
+  if (action === "preview-sharia-interest" && state.parentLoggedIn) {
+    state.previewShariaInterest = true;
     render();
     return;
   }
@@ -2449,6 +2813,20 @@ app.addEventListener("click", (event) => {
   }
   if (action === "read-screen") {
     readJuniorScreen(control);
+    return;
+  }
+  if (action === "show-recipient-help") {
+    state.showRecipientHelp = true;
+    render();
+    app.querySelector("[data-child-support='add-recipient'] select")?.focus();
+    return;
+  }
+  if (action === "ask-guardian-help" && state.childLoggedIn) {
+    const pending = activeChild().requests.find((item) => item.type === "help" && item.status === "pending");
+    state.requestDraft = pending ? null : { type: "help" };
+    state.requestId = pending?.id || "";
+    state.requestError = "";
+    navigate("K8");
     return;
   }
   if (action === "leave-game") {
@@ -2471,7 +2849,7 @@ app.addEventListener("click", (event) => {
   }
   if (action === "send-request" && state.requestDraft) {
     if (!submitRequest(activeChild(), state.requestDraft)) {
-      state.requestError = "There isn’t enough available in this jar.";
+      state.requestError = state.requestDraft.from ? "There isn’t enough available in this jar." : "A request like this is already waiting for your guardian.";
       render();
     }
   }
@@ -2531,8 +2909,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "auth-mode") {
-    state.guardianSignup = null;
-    showGuardianSignupStep("signup");
+    resumeSignupDraft();
     return;
   }
 
@@ -2680,6 +3057,48 @@ app.addEventListener("click", (event) => {
 
 app.addEventListener("submit", (event) => {
   const form = event.target;
+  if (form.matches("[data-identity-checklist]")) {
+    event.preventDefault();
+    if (state.parentLoggedIn && state.current === "P10") {
+      state.previewIdentityStatus = "Submitted";
+      render();
+    }
+    return;
+  }
+  if (form.matches("[data-budget-plan]")) {
+    event.preventDefault();
+    if (!state.childLoggedIn || selectedVersion() !== "roar") return;
+    const fields = new FormData(form);
+    const budget = Object.fromEntries(budgetCategories.map(([key]) => [key, Number(fields.get(key))]));
+    if (!Object.values(budget).every((amount) => Number.isSafeInteger(amount) && amount >= 0)) return;
+    activeChild().budget = budget;
+    state.budgetNotice = true;
+    render();
+    app.querySelector("[data-budget-plan] [role='status']")?.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  if (form.matches("[data-child-support]")) {
+    event.preventDefault();
+    if (!state.childLoggedIn) return;
+    const fields = new FormData(form);
+    const type = form.dataset.childSupport;
+    const child = activeChild();
+    if (type === "new-goal") {
+      const preset = fields.get("preset");
+      const title = String(preset || fields.get("title") || "").trim();
+      const target = Number(fields.get("target"));
+      if (!title || !Number.isSafeInteger(target) || target < 1) return;
+      const icon = { Football: "⚽", Bicycle: "🚲", Books: "📚" }[preset] || fields.get("icon") || "🎯";
+      state.requestDraft = { type, goal: { title, target, date: fields.get("date") || "", icon, saved: 0 } };
+    } else {
+      const to = fields.get("recipient");
+      if (!demoRecipients.includes(to) || child.recipients.includes(to)) return;
+      state.requestDraft = { type, to };
+    }
+    state.requestError = "";
+    navigate("K8");
+    return;
+  }
   if (form.matches("[data-guardian-signup]")) {
     event.preventDefault();
     submitGuardianSignup(new FormData(form));
@@ -2741,7 +3160,9 @@ app.addEventListener("submit", (event) => {
       if (type === "give" && !demoCauses.includes(to)) return fail("Choose a sample cause.");
       if (type === "payment" && (selectedVersion() === "junior" || !child.recipients.includes(to) || !demoRecipients.includes(to))) return fail("Choose a registered recipient your guardian allows.");
       if (type === "sibling" && (!["spend", "give"].includes(from) || amount >= child.largeAmount || !state.children.some((entry) => entry !== child && entry.name === to))) return fail("Choose a sibling and an amount below your guardian’s limit.");
-      state.requestDraft = { type, from, to, amount, reason: text("reason") };
+      const goal = type === "goal" ? [child.goal, ...child.extraGoals].find((item) => item.id === text("goalId")) : null;
+      if (type === "goal" && !goal) return fail("Choose an available goal.");
+      state.requestDraft = { type, from, to, amount, reason: text("reason"), goalId: goal?.id, goalTitle: goal?.title };
       state.requestError = "";
       navigate("K8");
       return;
@@ -2755,13 +3176,15 @@ app.addEventListener("submit", (event) => {
       const approve = event.submitter?.value === "approve";
       const note = text("note");
       if (request) {
-        if (approve) {
+        if (approve && item.from) {
           if (item.amount > owner.largeAmount && !fields.has("confirm")) return fail("Confirm the large amount first.");
           if (available(owner, item.from, item) < item.amount) return fail("There isn’t enough available in the source jar.");
           const sibling = state.children.find((entry) => entry !== owner && entry.name === item.to);
           if (item.type === "sibling" && !sibling) return fail("This sibling is no longer available.");
           if (item.type === "payment" && (!owner.recipients.includes(item.to) || !demoRecipients.includes(item.to))) return fail("This recipient is no longer allowed.");
           if (["move", "goal"].includes(item.type) && !jarKeys(owner).includes(item.to)) return fail("The destination jar is no longer available.");
+          const goal = item.type === "goal" ? [owner.goal, ...owner.extraGoals].find((entry) => entry.id === (item.goalId || "main")) : null;
+          if (item.type === "goal" && !goal) return fail("This goal is no longer available.");
           const label = requestLabel(owner, item);
           const reference = record(owner, item.from, -item.amount, label);
           if (["move", "goal"].includes(item.type)) {
@@ -2770,7 +3193,17 @@ app.addEventListener("submit", (event) => {
             owner.history[0].internal = true;
           }
           if (sibling && item.type === "sibling") record(sibling, "spend", item.amount, `From ${owner.name}`, reference);
-          if (item.type === "goal") owner.goal.saved += item.amount;
+          if (goal) goal.saved += item.amount;
+        } else if (approve && item.type === "new-goal") {
+          const goal = { ...item.goal, id: `goal-${item.id}` };
+          if (versionForChild(owner) === "junior") {
+            for (const pending of owner.requests) {
+              if (pending.type === "goal" && pending.status === "pending") pending.status = "cancelled";
+            }
+            owner.goal = goal;
+          } else owner.extraGoals.push(goal);
+        } else if (approve && item.type === "add-recipient" && demoRecipients.includes(item.to) && !owner.recipients.includes(item.to)) {
+          owner.recipients.push(item.to);
         }
         item.status = approve ? "completed" : "declined";
         item.note = note;
@@ -2778,14 +3211,19 @@ app.addEventListener("submit", (event) => {
         if (!approve && !note) return fail("Add a note so the child knows what to do next.");
         if (approve && item.reward > (state.rewardFunds ?? 10000)) return fail("There aren’t enough guardian demo funds for this reward.");
         if (approve && item.reward) {
+          const split = item.jar === "split";
+          if (!split && !jarKeys(owner).includes(item.jar)) return fail("The reward jar is no longer available.");
           state.rewardFunds = (state.rewardFunds ?? 10000) - item.reward;
-          record(owner, item.jar, item.reward, `Task: ${item.title}`);
+          const allocations = split ? splitAmounts(owner, item.reward) : [[item.jar, item.reward]];
+          for (const [jar, amount] of allocations) if (amount) record(owner, jar, amount, `Task: ${item.title}`);
         }
         item.status = approve ? "Done" : "Returned";
         item.feedback = note;
       }
       const decision = approve ? "Approved" : request ? "Declined" : "Returned";
-      state.inboxNotice = `${decision} · ${owner.name}: ${request ? requestLabel(owner, item) : item.title}`;
+      const label = request ? requestLabel(owner, item) : item.title;
+      owner.decisions = [{ status: decision, label, time: Date.now() }, ...(owner.decisions || [])].slice(0, 30);
+      state.inboxNotice = `${decision} · ${owner.name}: ${label}`;
       render();
       return;
     }
@@ -2795,18 +3233,22 @@ app.addEventListener("submit", (event) => {
       if (!title || !text("reward") || !Number.isSafeInteger(reward) || reward < 0) return fail("Enter a title and a whole reward amount, including KSh 0.");
       const template = taskLibrary().find((item) => item.id === state.taskTemplate);
       const repeat = text("repeat");
+      const icon = taskPictures.some(([picture]) => picture === text("icon")) ? text("icon") : "⭐";
       if (event.submitter?.value === "yes" && template) {
-        Object.assign(template, { title, reward, repeat });
+        Object.assign(template, { title, reward, repeat, icon });
         navigate("P7");
         return;
       }
-      const selected = state.children.filter((entry) => fields.getAll("child").includes(entry.name));
+      const editing = state.editTask;
+      const selected = editing ? [editing.child] : state.children.filter((entry) => fields.getAll("child").includes(entry.name));
       if (!selected.length) return fail("Choose at least one child.");
-      if (selected.some((entry) => versionForChild(entry) === "junior" && entry.tasks.filter((task) => task.status !== "Done").length >= demoRules.juniorTaskLimit)) return fail("One child already has three active Junior jobs.");
+      if (!editing && selected.some((entry) => versionForChild(entry) === "junior" && entry.tasks.filter((task) => !["Done", "Cancelled"].includes(task.status)).length >= demoRules.juniorTaskLimit)) return fail("One child already has three active Junior jobs.");
       const jar = text("jar");
-      if (selected.some((entry) => !jarKeys(entry).includes(jar))) return fail("Choose a reward jar available to every selected child.");
-      selected.forEach((entry) => entry.tasks.push({ id: `${Date.now()}-${entry.tasks.length}`, title, reward, repeat, jar,
-        templateId: template?.id, icon: template?.icon || "⭐", due: text("due"), note: text("note"), status: "Assigned" }));
+      if (jar !== "split" && selected.some((entry) => !jarKeys(entry).includes(jar))) return fail("Choose a reward jar available to every selected child.");
+      const details = { title, reward, repeat, jar, icon, due: text("due"), note: text("note") };
+      if (editing && ["Assigned", "Returned"].includes(editing.task.status)) Object.assign(editing.task, details);
+      else if (!editing) selected.forEach((entry) => entry.tasks.push({ ...details, id: `${Date.now()}-${entry.tasks.length}`,
+        templateId: template?.id, status: "Assigned" }));
       navigate("P7");
       return;
     }
@@ -2834,7 +3276,7 @@ app.addEventListener("submit", (event) => {
       child.jars[key] = 0;
       child.split[key] = 0;
       state.splitDraft[key] = 0;
-      render();
+      redrawJarSetup();
       return;
     }
     const amount = number("allowance");
@@ -2868,6 +3310,7 @@ app.addEventListener("submit", (event) => {
       for (const [key, value] of splitAmounts(child, amount)) if (value) record(child, key, value, "Demo allowance");
     }
     state.childSettingsNotice = run ? `Saved ${child.name}’s settings and ran the demo allowance.` : `Saved ${child.name}’s jar split, allowance and money settings.`;
+    form.dataset.saved = "true";
     navigate("P3");
     return;
   }
@@ -2919,10 +3362,53 @@ app.addEventListener("submit", (event) => {
       jars: defaultJars(chosenVersion), split: defaultSplit(chosenVersion), setupComplete: false }));
     selectChild(name);
     state.childDraft = { name: "", birthday: "", avatar: "lion", pin: "", holdYounger: false };
-    navigate(event.submitter?.value === "another" ? "P2" : "P5");
+    navigate(event.submitter?.value === "another" ? "P2" : "P12");
     return;
   }
 
+  if (form.matches("[data-child-invite]")) {
+    event.preventDefault();
+    const fields = new FormData(form);
+    const child = state.children.find((entry) => entry.pin === fields.get("pin") &&
+      entry.invitation?.code === fields.get("code") && entry.invitation.expires > Date.now() && versionForChild(entry));
+    if (!child) {
+      state.inviteError = "That code and PIN didn’t match, or the code expired. Ask your guardian for a new code.";
+      render();
+      return;
+    }
+    state.inviteError = "";
+    selectChild(child.name);
+    state.activationInvite = child.invitation.code;
+    state.childLoggedIn = true;
+    state.guardianReturn = true;
+    state.introStep = 0;
+    navigate("K11");
+    return;
+  }
+  if (form.matches("[data-child-activation]")) {
+    event.preventDefault();
+    if (!state.childLoggedIn || state.current !== "K11") return;
+    const child = activeChild();
+    if (!(state.temporaryDemo && !state.activationInvite) &&
+        (!state.activationInvite || child.invitation?.code !== state.activationInvite || child.invitation.expires <= Date.now())) {
+      navigate("K1");
+      state.inviteError = "This invite has expired. Ask your guardian for a new code.";
+      render();
+      return;
+    }
+    const fields = new FormData(form);
+    if (!Object.hasOwn(avatars, fields.get("avatar")) || !childColours.some(([key]) => key === fields.get("colour"))) return;
+    child.avatar = fields.get("avatar");
+    child.colour = fields.get("colour");
+    if (state.activationInvite) delete child.invitation;
+    state.activationInvite = "";
+    state.tipIndex = dailyTipIndex();
+    state.tipAnswer = "";
+    state.firstChildWelcome = !child.activated && selectedVersion() !== "junior";
+    if (state.firstChildWelcome) child.activated = true;
+    navigate("K2");
+    return;
+  }
   const childLogin = event.target.closest("[data-child-login]");
   if (childLogin) {
     event.preventDefault();
@@ -2992,6 +3478,24 @@ app.addEventListener("submit", (event) => {
 });
 
 app.addEventListener("change", (event) => {
+  if (event.target.name === "childProviderStatus" && state.parentLoggedIn && Object.hasOwn(childProviderStates, event.target.value)) {
+    activeChild().providerStatus = event.target.value;
+    render();
+    app.querySelector('[name="childProviderStatus"]')?.focus();
+    return;
+  }
+  if (event.target.name === "child" && event.target.form?.matches("[data-task-form]")) {
+    const form = event.target.form;
+    const names = new FormData(form).getAll("child");
+    form.elements.jar.innerHTML = taskJarOptions(state.children.filter((child) => names.includes(child.name)), form.elements.jar.value);
+    return;
+  }
+  if (event.target.name === "activeGoal") {
+    state.activeGoalId = event.target.value;
+    render();
+    app.querySelector('[name="activeGoal"]')?.focus();
+    return;
+  }
   if (event.target.name === "fundingMethod") state.paymentMethod = event.target.value;
   if (["previewIdentityStatus", "previewModel", "previewProduct"].includes(event.target.name)) {
     const { name, value } = event.target;
@@ -3018,6 +3522,7 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("input", (event) => {
+  if (event.target.form?.matches("[data-child-settings]") && ["allowance", "frequency", "day"].includes(event.target.name)) refreshAllowanceDate();
   if (event.target.form?.matches("[data-child-form]")) {
     if (event.target.name === "childName") state.childDraft.name = event.target.value;
     if (event.target.name === "childPin") state.childDraft.pin = event.target.value;

@@ -3898,6 +3898,69 @@ label.pin-reset-profile { cursor: pointer; }
   color: var(--navy);
 }
 .guardian-auth-screen dialog::backdrop { background: rgba(22, 33, 61, 0.55); }
+.demo-dialog {
+  width: min(90%, 480px);
+  padding: 22px;
+  border: 1px solid var(--teal-dark);
+  border-radius: 16px;
+  color: var(--navy);
+  text-align: start;
+}
+.demo-dialog::backdrop { background: rgba(22, 33, 61, 0.55); }
+.child-money-settings fieldset > legend { font-weight: 800; }
+
+.picture-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.picture-choices label {
+  position: relative;
+  display: grid;
+  flex: 1 1 72px;
+  place-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 6px;
+  border: 1px solid #a7bbcb;
+  border-radius: 12px;
+  background: var(--white);
+  text-align: center;
+  cursor: pointer;
+}
+.picture-choices input { position: absolute; opacity: 0; }
+.picture-choices label:has(input:checked) {
+  outline: 2px solid var(--teal-dark);
+  background: var(--mint-soft);
+}
+.picture-choices label:has(input:focus-visible) { outline: 3px dashed var(--teal-dark); }
+.picture-choices label:has(input:disabled) { opacity: 0.55; cursor: default; }
+.picture-choices img { width: 58px; height: 58px; object-fit: contain; }
+.goal-picture { display: block; font-size: clamp(3rem, 14vw, 6rem); line-height: 1.12; }
+.tip-topic-picture { font-size: clamp(2.5rem, 9vw, 4rem); }
+
+.phone.version-junior :is(.button, .app-back-button, .listen-button, .child-home-menu > summary) { min-height: 56px; }
+.phone.version-junior :is(.app-back-button, .listen-button, .child-home-menu > summary) { min-width: 56px; }
+.version-junior .junior-home .jar-value { font-size: 1.5rem; }
+.phone.child-mode.version-junior .jar-tone-spend { --jar-tint: #ffce99; }
+.phone.child-mode.version-junior .jar-tone-save { --jar-tint: #bce9a9; }
+.phone.child-mode.version-junior .jar-tone-give { --jar-tint: #e3d2fa; }
+.phone.child-mode.version-junior :is(.jar-card, .junior-jar-panel, .junior-request)[class*="jar-tone-"] {
+  background: var(--jar-tint, var(--white));
+  color: var(--navy);
+}
+.version-junior .junior-jar-panel :is(.amount, span) { color: var(--navy); }
+.child-colour-mint { --welcome-tint: #cbefe3; }
+.child-colour-sky { --welcome-tint: #d5eafa; }
+.child-colour-peach { --welcome-tint: #ffe0c9; }
+.phone.child-mode[class*="child-colour-"] .screen { background-color: var(--welcome-tint); }
+
+.phone.version-roar .older-child-header .cub-hero { min-height: 124px; padding-block: 18px; }
+.version-roar .older-child-header .cub-character { width: 82px; height: 82px; transform: translate(-18px, 8px); }
+.version-roar .older-child-header .cub-character img { max-width: 100%; max-height: 100%; }
+.version-roar .older-child-header .cub-message { font-size: 0.875rem; }
+
+@media (max-width: 390px) and (max-height: 640px) {
+  .role-welcome { gap: 8px; }
+  .role-welcome .welcome-mascots { --mascot-height: clamp(80px, 23dvh, 145px); }
+  .phone .junior-home { gap: 10px; padding-block: 12px; }
+}
 
 .child-login-screen .pin-help-details { margin-top: 12px; }
 
