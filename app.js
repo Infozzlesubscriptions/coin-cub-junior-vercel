@@ -81,6 +81,10 @@ function guardianStorageKey(contact) {
   return `${demoStorageKey}:guardian:${encodeURIComponent(contact)}`;
 }
 
+function guardianMobileKey(mobile) {
+  return `${demoStorageKey}:mobile:${mobile}`;
+}
+
 function newRecoveryCode() {
   return Array.from(crypto.getRandomValues(new Uint32Array(2)), (value) =>
     value.toString(16).padStart(8, "0").toUpperCase()).join("-");
@@ -582,6 +586,17 @@ function navigate(code, back = false) {
 
 function goBack() {
   if (state.current === "P1") {
+    const previousSignupStep = {
+      "signup-mobile": "signup",
+      "signup-change-mobile": "signup-mobile",
+      "signup-email": "signup-mobile",
+      "signup-pin": "signup-email"
+    }[state.authMode];
+    if (previousSignupStep) {
+      showGuardianSignupStep(previousSignupStep);
+      return;
+    }
+    if (state.authMode === "signup") state.guardianSignup = null;
     navigate(["signup", "recover"].includes(state.authMode) ? "P1" : state.authMode === "unlock" ? "K2" : "P0");
   } else if (state.current === "K1") {
     navigate("P0");
@@ -792,40 +807,142 @@ function P0() {
 
 function P1() {
   if (state.authMode === "recover") return guardianRecoveryScreen();
-  const isSignup = state.authMode === "signup";
+  if (state.authMode.startsWith("signup")) return guardianSignupScreen();
   const isUnlock = state.authMode === "unlock";
   return phoneShell(`
     <section class="screen guardian-auth-screen">
       <img class="app-logo welcome-logo" src="assets/coincub-logo-transparent.png" alt="CoinCub Junior logo" />
-      <h2 class="screen-title">${isUnlock ? "Guardian mode" : isSignup ? "Create a guardian account" : "Guardian sign in"}</h2>
-      <p class="screen-subtitle">${isUnlock ? "Enter your guardian PIN to return." : isSignup ? "Choose a phone or email and set your PIN." :
+      <h2 class="screen-title">${isUnlock ? "Guardian mode" : "Guardian sign in"}</h2>
+      <p class="screen-subtitle">${isUnlock ? "Enter your guardian PIN to return." :
         `New to CoinCub? <button class="pin-help" type="button" data-action="auth-mode">Create account</button>`}</p>
       <div class="stack">
          <form id="guardian-auth" class="stack parent-auth-form" data-auth-form="${state.authMode}">
-          ${
-            isSignup
-              ? `<label><span class="label">Full name</span><input class="input" name="parentName" type="text" autocomplete="name" placeholder="Grace Wanjiku" required maxlength="80" /></label>`
-              : ""
-          }
           ${isUnlock ? "" : `<label><span class="label">Phone or email</span><input class="input" name="contact" type="text" autocomplete="username" placeholder="0700 000 000 or name@example.com" value="${escapeHtml(state.authContact || "")}" required /></label>`}
-          <label><span class="label">4-digit guardian PIN</span><input class="input" name="pin" type="password" inputmode="numeric" autocomplete="${isSignup ? "new-password" : "current-password"}" placeholder="Enter 4 digits" pattern="[0-9]{4}" minlength="4" maxlength="4" required title="Enter exactly 4 digits" /></label>
-          ${
-            isSignup
-              ? `<label><span class="label">Confirm guardian PIN</span><input class="input" name="confirmPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Repeat your PIN" pattern="[0-9]{4}" minlength="4" maxlength="4" required title="Enter exactly 4 digits" /></label>`
-              : ""
-          }
+          <label><span class="label">4-digit guardian PIN</span><input class="input" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Enter 4 digits" pattern="[0-9]{4}" minlength="4" maxlength="4" required title="Enter exactly 4 digits" /></label>
            ${state.authError ? `<div class="status danger" role="alert">${escapeHtml(state.authError)}</div>` : ""}
            ${state.recoveryNotice ? `<div class="status success" role="status">${escapeHtml(state.recoveryNotice)}</div>` : ""}
          </form>
-        ${isSignup ? `<p class="small-copy muted guardian-auth-note">Demo accounts stay in this browser. Use invented details only.</p>` :
-          `<div class="guardian-auth-links">
+          <div class="guardian-auth-links">
             <button class="pin-help" type="button" data-action="forgot-guardian-pin">Forgot PIN?</button>
              ${!isUnlock ?
               `<button class="pin-help" type="button" data-action="demo-family" aria-label="Just exploring? Use the demo family">Just exploring?</button>` : ""}
-          </div>`}
+          </div>
       </div>
     </section>`, "", false,
-    `<button class="button full" type="submit" form="guardian-auth">${isUnlock ? "Unlock guardian mode" : isSignup ? "Create account" : "Log in"}</button>`);
+    `<button class="button full" type="submit" form="guardian-auth">${isUnlock ? "Unlock guardian mode" : "Log in"}</button>`);
+}
+
+function showGuardianSignupStep(step) {
+  state.authMode = step;
+  state.authError = "";
+  state.recoveryNotice = "";
+  if (step === "signup-mobile" || step === "signup-email") {
+    state.guardianSignup.code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+  }
+  render();
+}
+
+function guardianSignupScreen() {
+  const draft = state.guardianSignup || {};
+  const step = state.authMode;
+  const mobileField = `<label><span class="label">Mobile number</span><input class="input" name="mobile" type="tel" autocomplete="tel" placeholder="+254 700 000 000" value="${escapeHtml(draft.mobile ? `+${draft.mobile}` : "")}" required /></label>`;
+  const pinField = (name, label) => `<label><span class="label">${label}</span><input class="input" name="${name}" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4" required /></label>`;
+  let title, caption, fields, action, links = "";
+  if (step === "signup") {
+    title = "Create a guardian account";
+    caption = "Step 1 of 4 · Your details";
+    action = "Continue";
+    fields = `<label><span class="label">Full name</span><input class="input" name="fullName" autocomplete="name" value="${escapeHtml(draft.fullName || "")}" maxlength="80" required /></label>
+      ${mobileField}
+      <label><span class="label">Email address</span><input class="input" name="email" type="email" autocomplete="email" value="${escapeHtml(draft.email || "")}" required /></label>
+      <label><span class="label">Password</span><input class="input" name="password" type="password" autocomplete="new-password" required /></label>
+      <label><span class="label">Country of residence</span><input class="input" name="country" autocomplete="country-name" value="${escapeHtml(draft.country || "")}" maxlength="80" required /></label>
+      <label class="guardian-consent"><input name="accept" type="checkbox" required${draft.acceptedAt ? " checked" : ""} /><span>I accept the <a class="pin-help" href="#demo-terms" data-action="signup-policy">Demo Terms</a> and <a class="pin-help" href="#demo-privacy" data-action="signup-policy">Demo Privacy Notice</a>.</span></label>
+      <p class="small-copy muted guardian-auth-note">Use invented details and a throwaway password. The demo does not save your password or send verification messages.</p>`;
+  } else if (step === "signup-change-mobile") {
+    title = "Change mobile number";
+    caption = "Step 2 of 4 · Mobile verification";
+    fields = mobileField;
+    action = "Verify this number";
+  } else if (step === "signup-pin") {
+    title = "Set your guardian PIN";
+    caption = "Step 4 of 4 · Keep your account private";
+    fields = `${pinField("pin", "4-digit guardian PIN")}${pinField("confirmPin", "Confirm guardian PIN")}`;
+    action = "Create account";
+  } else {
+    const mobile = step === "signup-mobile";
+    title = mobile ? "Verify your mobile number" : "Verify your email address";
+    caption = mobile ? `Step 2 of 4 · +${draft.mobile}` : `Step 3 of 4 · ${draft.email}`;
+    fields = `<p class="status info">Demo ${mobile ? "SMS" : "email"} code: <strong>${draft.code}</strong>. No message was sent.</p>
+      <label><span class="label">6-digit verification code</span><input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>`;
+    links = `<div class="guardian-auth-links"><button class="pin-help" type="button" data-action="resend-signup-code">Resend code</button>
+      ${mobile ? `<button class="pin-help" type="button" data-action="change-signup-mobile">Change number</button>` : ""}</div>`;
+    action = mobile ? "Verify mobile" : "Verify email";
+  }
+  return phoneShell(`<section class="screen guardian-auth-screen">
+    <h2 class="screen-title">${title}</h2><p class="screen-subtitle">${escapeHtml(caption)}</p>
+    <form id="guardian-signup" class="stack" data-guardian-signup>${fields}
+      ${state.authError ? `<p class="status danger" role="alert">${escapeHtml(state.authError)}</p>` : ""}
+    </form>${links}
+    ${step === "signup" ? `<dialog id="demo-terms" aria-labelledby="demo-terms-title"><h3 id="demo-terms-title">Demo Terms</h3><p>CoinCub is an interactive preview. All funds and transactions are simulated, and no financial account is opened.</p><form method="dialog"><button class="button">Close</button></form></dialog>
+      <dialog id="demo-privacy" aria-labelledby="demo-privacy-title"><h3 id="demo-privacy-title">Demo Privacy Notice</h3><p>Use invented details. The demo saves profiles and PINs in this browser. It does not save the signup password or send SMS or email.</p><form method="dialog"><button class="button">Close</button></form></dialog>` : ""}
+  </section>`, "", false, `<button class="button full" type="submit" form="guardian-signup">${action}</button>`);
+}
+
+function submitGuardianSignup(fields) {
+  const step = state.authMode;
+  if (state.current !== "P1" || !step.startsWith("signup")) return;
+  const value = (name) => String(fields.get(name) || "").trim();
+  const fail = (message) => {
+    state.authError = message;
+    render();
+    app.querySelector("#guardian-signup [role='alert']")?.scrollIntoView({ block: "nearest" });
+  };
+  if (step === "signup") {
+    const fullName = value("fullName");
+    const email = guardianContact(value("email"));
+    const mobile = guardianContact(value("mobile"));
+    const country = value("country");
+    const acceptedAt = fields.has("accept") ? Date.now() : null;
+    state.guardianSignup = { fullName, email, mobile, country, acceptedAt };
+    if (!fullName || !country || !value("password") || !acceptedAt) return fail("Complete all fields and accept the demo terms and privacy notice.");
+    if (!email.includes("@")) return fail("Enter a valid email address.");
+    if (!mobile || mobile.includes("@") || (mobile.startsWith("254") && !/^254[17]\d{8}$/.test(mobile))) return fail("Enter a valid mobile number, such as +254 700 000 000.");
+    if (email === demoGuardian.contact || findGuardianFamily(email) || findGuardianFamily(mobile)) return fail("That email or mobile number is already registered. Go back to sign in.");
+    showGuardianSignupStep("signup-mobile");
+    return;
+  }
+  const draft = state.guardianSignup;
+  if (!draft) return;
+  if (step === "signup-change-mobile") {
+    const mobile = guardianContact(value("mobile"));
+    if (!mobile || mobile.includes("@") || (mobile.startsWith("254") && !/^254[17]\d{8}$/.test(mobile))) return fail("Enter a valid mobile number.");
+    if (findGuardianFamily(mobile)) return fail("That mobile number is already registered.");
+    draft.mobile = mobile;
+    showGuardianSignupStep("signup-mobile");
+    return;
+  }
+  if (step === "signup-mobile" || step === "signup-email") {
+    if (value("code") !== draft.code) return fail("That code didn’t match. Try again or resend it.");
+    showGuardianSignupStep(step === "signup-mobile" ? "signup-email" : "signup-pin");
+    return;
+  }
+  const pin = value("pin");
+  if (!/^\d{4}$/.test(pin) || pin !== value("confirmPin")) return fail("Enter the same four-digit PIN in both fields.");
+  if (findGuardianFamily(draft.email) || findGuardianFamily(draft.mobile)) return fail("That email or mobile number is already registered. Go back to sign in.");
+  state.temporaryDemo = false;
+  state.parentName = draft.fullName.split(/\s+/)[0];
+  state.parentAccount = { contact: draft.email, fullName: draft.fullName, mobile: draft.mobile,
+    country: draft.country, acceptedAt: draft.acceptedAt, consentVersion: "demo-v1", pin, recoveryCode: newRecoveryCode() };
+  state.guardianSignup = null;
+  state.children = [];
+  state.demoFamily = false;
+  state.taskLibrary = undefined;
+  state.rewardFunds = undefined;
+  state.guardianReturn = false;
+  state.childLoggedIn = false;
+  state.parentLoggedIn = true;
+  navigate("P10");
 }
 
 function P2() {
@@ -1790,6 +1907,15 @@ function findGuardianFamily(contact, includeTemporary = false) {
   if (includeTemporary && state.temporaryDemo && current) return familySnapshot();
   const saved = readSavedFamily(guardianStorageKey(contact));
   if (guardianContact(saved?.guardianAccount?.contact) === contact) return saved;
+  if (!contact.includes("@")) {
+    try {
+      const email = localStorage.getItem(guardianMobileKey(contact));
+      const linked = email && readSavedFamily(guardianStorageKey(email));
+      if (linked?.guardianAccount?.mobile === contact) return linked;
+    } catch {
+      // Local storage can be disabled.
+    }
+  }
   const recent = readSavedFamily(demoStorageKey);
   if (guardianContact(recent?.guardianAccount?.contact) === contact) return recent;
   return current && !state.temporaryDemo ? familySnapshot() : null;
@@ -1853,6 +1979,7 @@ function saveFamily() {
         localStorage.setItem(guardianStorageKey(contact), account);
         lastSavedAccount = account;
       }
+      if (family.guardianAccount.mobile) localStorage.setItem(guardianMobileKey(family.guardianAccount.mobile), contact);
       localStorage.setItem(demoStorageKey, serialized);
     } else if (!readSavedFamily(demoStorageKey)?.guardianAccount) {
       localStorage.setItem(demoStorageKey, serialized);
@@ -2287,11 +2414,19 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "auth-mode") {
-    state.authContact = app.querySelector("#guardian-auth [name='contact']")?.value || "";
-    state.authMode = state.authMode === "signup" ? "login" : "signup";
-    state.authError = "";
-    state.recoveryNotice = "";
-    render();
+    state.guardianSignup = null;
+    showGuardianSignupStep("signup");
+    return;
+  }
+
+  if (action === "signup-policy") {
+    event.preventDefault();
+    app.querySelector(event.target.closest("a").hash)?.showModal();
+    return;
+  }
+
+  if (action === "resend-signup-code" || action === "change-signup-mobile") {
+    showGuardianSignupStep(action === "change-signup-mobile" ? "signup-change-mobile" : state.authMode);
     return;
   }
 
@@ -2418,6 +2553,11 @@ app.addEventListener("click", (event) => {
 
 app.addEventListener("submit", (event) => {
   const form = event.target;
+  if (form.matches("[data-guardian-signup]")) {
+    event.preventDefault();
+    submitGuardianSignup(new FormData(form));
+    return;
+  }
   if (form.matches("[data-guardian-recovery]")) {
     event.preventDefault();
     if (state.current !== "P1" || state.authMode !== "recover") return;
@@ -2425,7 +2565,8 @@ app.addEventListener("submit", (event) => {
     state.authContact = String(fields.get("contact") || "").trim();
     const contact = guardianContact(state.authContact);
     const returning = state.guardianReturn;
-    const family = state.childLoggedIn && contact !== guardianContact(state.parentAccount?.contact) ? null : findGuardianFamily(contact, state.childLoggedIn);
+    const family = state.childLoggedIn && ![guardianContact(state.parentAccount?.contact), state.parentAccount?.mobile].includes(contact)
+      ? null : findGuardianFamily(contact, state.childLoggedIn);
     const account = family?.guardianAccount;
     const code = String(fields.get("recoveryCode") || "").trim().toUpperCase();
     const pin = String(fields.get("newPin") || "");
@@ -2680,30 +2821,21 @@ app.addEventListener("submit", (event) => {
   event.preventDefault();
 
   const fields = new FormData(form);
-  const isSignup = form.dataset.authForm === "signup";
   const isUnlock = form.dataset.authForm === "unlock";
-  const name = String(fields.get("parentName") || "").trim();
   if (!isUnlock) state.authContact = String(fields.get("contact") || "").trim();
   const contact = guardianContact(isUnlock ? state.parentAccount?.contact : state.authContact);
   const family = findGuardianFamily(contact, isUnlock);
   const account = family?.guardianAccount;
   const pin = String(fields.get("pin") || "");
-  const confirmation = String(fields.get("confirmPin") || "");
 
   state.authError = "";
-  if (isSignup && !name) {
-    state.authError = "Please enter your full name.";
-  } else if (!isUnlock && !contact) {
+  if (!isUnlock && !contact) {
     state.authError = "Please enter a valid phone number or email.";
   } else if (!/^\d{4}$/.test(pin)) {
     state.authError = "Your guardian PIN must be exactly 4 digits.";
-  } else if (isSignup && pin !== confirmation) {
-    state.authError = "The PINs do not match. Please try again.";
-  } else if (isSignup && (account || contact === demoGuardian.contact)) {
-    state.authError = "That phone or email already belongs to a demo account. Sign in or use Forgot PIN.";
-  } else if (!isSignup && !account) {
+  } else if (!account) {
     state.authError = isUnlock ? "No guardian account is available to unlock." : "No account with that phone or email was found on this preview link. Check the details or use the browser where you signed up.";
-  } else if (!isSignup && account.pin !== pin) {
+  } else if (account.pin !== pin) {
     state.authError = "That guardian PIN didn’t match. Try again or use Forgot PIN.";
   }
 
@@ -2714,20 +2846,13 @@ app.addEventListener("submit", (event) => {
   }
 
   if (!isUnlock) state.temporaryDemo = false;
-  if (isSignup) {
-    state.parentName = name.split(/\s+/)[0];
-    state.parentAccount = { contact, pin, recoveryCode: newRecoveryCode() };
-    state.children = [];
-    state.demoFamily = false;
-    state.taskLibrary = undefined;
-    state.rewardFunds = undefined;
-  } else restoreFamily(family);
+  restoreFamily(family);
   state.parentAccount.recoveryCode ||= newRecoveryCode();
   state.recoveryNotice = "";
   state.guardianReturn = false;
   state.childLoggedIn = false;
   state.parentLoggedIn = true;
-  navigate(isSignup ? "P10" : "P3");
+  navigate("P3");
 });
 
 app.addEventListener("change", (event) => {

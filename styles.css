@@ -3874,6 +3874,16 @@ label.pin-reset-profile { cursor: pointer; }
 .guardian-auth-screen .welcome-logo { margin-top: 0; }
 .guardian-auth-links { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .guardian-auth-note { margin: 0; }
+.guardian-consent { display: flex; align-items: baseline; gap: 8px; }
+.guardian-consent .pin-help { min-height: 0; }
+.guardian-auth-screen dialog {
+  max-width: min(90%, 480px);
+  padding: 24px;
+  border: 1px solid var(--teal-dark);
+  border-radius: 16px;
+  color: var(--navy);
+}
+.guardian-auth-screen dialog::backdrop { background: rgba(22, 33, 61, 0.55); }
 
 .child-login-screen .pin-help-details { margin-top: 12px; }
 

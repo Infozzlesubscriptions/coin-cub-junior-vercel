@@ -33,6 +33,8 @@ No package installation is required.
 
 Demo accounts and their family records persist in **localStorage** for this browser and preview link, including PINs in plain text. Accounts are separate on `localhost` and the Wi-Fi preview. Use invented details only. Identity verification, OTP delivery, regulated financial products, provider settlement and the server-authorised ledger are outside the local prototype. Allowance runs are manual simulations; repeat rules and target dates are captured for review.
 
+Guardian signup shows simulated SMS and email codes on screen before PIN setup. The password field is for the signup walkthrough and is never saved. Existing demo accounts can still sign in with their original contact and PIN.
+
 ## Important design note
 
 The welcome and sign-in screens, preview sidebar, and browser tab icon use the transparent CoinCub Junior logo at `assets/coincub-logo-transparent.png`.
