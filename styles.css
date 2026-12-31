@@ -3989,6 +3989,7 @@ label.pin-reset-profile { cursor: pointer; }
 }
 
 .child-login-screen .pin-help-details { margin-top: 12px; }
+.child-login-screen:has(.child-invite-panel[open]) #child-pin-sign-in { display: none; }
 
 .phone .screen.stack { align-content: start; }
 

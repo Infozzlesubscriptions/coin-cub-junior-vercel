@@ -581,6 +581,7 @@ function navigate(code, back = false, confirmed = false) {
     state.requestId = "";
     state.gameIndex = undefined;
     state.activationInvite = "";
+    state.inviteError = "";
   }
   if (code === "P0") {
     state.parentLoggedIn = false;
@@ -1829,19 +1830,19 @@ function K1() {
           <p>Ask your guardian to reset your PIN in <strong>Settings → Reset a child’s PIN</strong>.</p>
             <button class="pin-help" type="button" data-go="P1">I’m a guardian</button>
          </details>` : ""}
-         ${state.children.length ? `<details class="pin-help-details" ${state.inviteError ? "open" : ""}>
+         ${state.children.length ? `<details class="pin-help-details child-invite-panel" ${state.inviteError ? "open" : ""}>
            <summary class="pin-help">First time? Use a demo invite</summary>
-           <form class="stack" data-child-invite>
-             <label><span class="label">6-digit invite code</span><input class="input" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-             <label><span class="label">Your 4-digit PIN</span><input class="input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+           <p class="small-copy">Use the one-time code your guardian created. If you already have a profile on this device, close this section to sign in with your PIN.</p>
+           <form id="child-invite" class="stack" data-child-invite autocomplete="off">
+             <label><span class="label">6-digit invite code</span><input class="input" name="inviteCode" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+             <label><span class="label">Your 4-digit PIN</span><input class="input" name="invitePin" autocomplete="off" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
              ${state.inviteError ? `<p class="status danger" role="alert">${escapeHtml(state.inviteError)}</p>` : ""}
-             <button class="button outline">Use invite</button>
            </form>
          </details>` : ""}
     </section>`,
     "",
     false,
-    `<button class="button full" type="submit" form="child-pin-sign-in" ${state.children.length ? "" : "disabled"}>Sign in</button>`
+    `<button class="button full" type="submit" data-child-entry-submit form="${state.inviteError ? "child-invite" : "child-pin-sign-in"}" ${state.children.length ? "" : "disabled"}>${state.inviteError ? "Use invite" : "Sign in"}</button>`
   );
 }
 
@@ -3446,11 +3447,12 @@ app.addEventListener("submit", (event) => {
   if (form.matches("[data-child-invite]")) {
     event.preventDefault();
     const fields = new FormData(form);
-    const child = state.children.find((entry) => entry.pin === fields.get("pin") &&
-      entry.invitation?.code === fields.get("code") && entry.invitation.expires > Date.now() && versionForChild(entry));
+    const child = state.children.find((entry) => entry.pin === fields.get("invitePin") &&
+      entry.invitation?.code === fields.get("inviteCode") && entry.invitation.expires > Date.now() && versionForChild(entry));
     if (!child) {
       state.inviteError = "That code and PIN didn’t match, or the code expired. Ask your guardian for a new code.";
       render();
+      app.querySelector('[name="inviteCode"]')?.focus();
       return;
     }
     state.inviteError = "";
@@ -3602,7 +3604,20 @@ app.addEventListener("change", (event) => {
 
 });
 
+app.addEventListener("toggle", (event) => {
+  if (!event.target.matches(".child-invite-panel") || !event.target.isConnected) return;
+  const submit = app.querySelector("[data-child-entry-submit]");
+  if (!submit) return;
+  submit.setAttribute("form", event.target.open ? "child-invite" : "child-pin-sign-in");
+  submit.textContent = event.target.open ? "Use invite" : "Sign in";
+}, true);
+
 app.addEventListener("input", (event) => {
+  if (event.target.form?.matches("[data-child-invite]")) {
+    const digits = event.target.value.replace(/\D/g, "");
+    if (digits !== event.target.value) event.target.value = digits;
+    return;
+  }
   if (event.target.form?.matches("[data-child-settings]") && event.target.name === "allowance") refreshAllowanceDate();
   if (event.target.form?.matches("[data-child-form]")) {
     if (event.target.name === "childName") state.childDraft.name = event.target.value;
