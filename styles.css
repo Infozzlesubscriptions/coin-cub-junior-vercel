@@ -3886,6 +3886,33 @@ label.pin-reset-profile { cursor: pointer; }
 }
 
 .guardian-auth-screen .welcome-logo { margin-top: 0; }
+
+.guardian-pin-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.guardian-pin-field > * { grid-area: 1 / 1; }
+.guardian-pin-field > .input { min-width: 0; padding-inline-end: 50px; }
+.guardian-pin-field input::-ms-reveal { display: none; }
+
+.guardian-pin-toggle {
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: var(--teal-dark);
+  background: transparent;
+  cursor: pointer;
+}
+
+.guardian-pin-toggle:hover { background: var(--mint-soft); }
+.guardian-pin-toggle:focus-visible { outline-offset: -4px; }
+.guardian-pin-field input[type="password"] ~ .guardian-pin-toggle .pin-eye-slash { display: none; }
 .guardian-auth-links { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .guardian-auth-note { margin: 0; }
 .guardian-consent { display: flex; align-items: baseline; gap: 8px; }

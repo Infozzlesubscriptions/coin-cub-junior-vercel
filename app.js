@@ -908,7 +908,19 @@ function P1() {
       <div class="stack">
          <form id="guardian-auth" class="stack parent-auth-form" data-auth-form="${state.authMode}">
           ${isUnlock ? "" : `<label><span class="label">Phone or email</span><input class="input" name="contact" type="text" autocomplete="username" placeholder="0700 000 000 or name@example.com" value="${escapeHtml(state.authContact || "")}" required /></label>`}
-          <label><span class="label">4-digit guardian PIN</span><input class="input" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Enter 4 digits" pattern="[0-9]{4}" minlength="4" maxlength="4" required title="Enter exactly 4 digits" /></label>
+           <div>
+             <label class="label" for="guardian-sign-in-pin">4-digit guardian PIN</label>
+             <div class="guardian-pin-field">
+               <input class="input" id="guardian-sign-in-pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Enter 4 digits" pattern="[0-9]{4}" minlength="4" maxlength="4" required title="Enter exactly 4 digits" />
+               <button class="guardian-pin-toggle" type="button" data-action="toggle-guardian-pin" aria-controls="guardian-sign-in-pin" aria-label="Show guardian PIN">
+                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                   <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/>
+                   <circle cx="12" cy="12" r="2.5"/>
+                   <path class="pin-eye-slash" d="M4 4l16 16"/>
+                 </svg>
+               </button>
+             </div>
+           </div>
            ${state.authError ? `<div class="status danger" role="alert">${escapeHtml(state.authError)}</div>` : ""}
            ${state.recoveryNotice ? `<div class="status success" role="status">${escapeHtml(state.recoveryNotice)}</div>` : ""}
          </form>
@@ -2933,6 +2945,13 @@ app.addEventListener("click", (event) => {
 
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
+  if (action === "toggle-guardian-pin") {
+    const pin = control.form.elements.pin;
+    const show = pin.type === "password";
+    pin.type = show ? "text" : "password";
+    control.setAttribute("aria-label", show ? "Hide guardian PIN" : "Show guardian PIN");
+    return;
+  }
   if (action === "choose-child-tour" && state.current === "K1") {
     app.querySelector(".child-tour-picker").showModal();
     return;
