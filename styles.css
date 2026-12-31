@@ -3907,6 +3907,36 @@ label.pin-reset-profile { cursor: pointer; }
   text-align: start;
 }
 .demo-dialog::backdrop { background: rgba(22, 33, 61, 0.55); }
+
+.child-tour-entry { margin-top: 16px; }
+.child-tour-picker form { margin-top: 8px; }
+
+.child-tour-header { flex: 0 0 auto; }
+
+.child-tour-guide {
+  display: grid;
+  gap: 4px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--mint);
+  color: var(--navy);
+  background: var(--mint-soft);
+}
+
+.child-tour-guide h2 { margin: 0; font-size: 1rem; line-height: 1.25; }
+.child-tour-guide p { margin: 0; font-size: 0.875rem; line-height: 1.35; }
+.child-tour-guide .row { flex-wrap: wrap; }
+.child-tour-guide .button.small { min-height: 44px; }
+
+@media (min-width: 1024px) and (min-height: 700px) and (orientation: landscape) {
+  .customer-preview .phone > .child-tour-header { grid-area: demo; }
+  .child-tour-guide {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: center;
+  }
+  .child-tour-guide > .row { grid-area: 1 / 2 / 3 / 3; }
+}
+
 .child-money-settings fieldset { grid-template-columns: minmax(0, 1fr); }
 .child-money-settings fieldset > legend { font-weight: 800; }
 .child-money-settings :is(input, select) { min-width: 0; }

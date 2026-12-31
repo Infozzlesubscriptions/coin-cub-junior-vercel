@@ -119,6 +119,7 @@ const state = {
   firstChildWelcome: false,
   demoFamily: false,
   temporaryDemo: false,
+  childTour: null,
   parentName: "Grace",
   authError: "",
   selectedChild: "Amani",
@@ -563,6 +564,13 @@ function confirmChildSettingsExit(code) {
 
 function navigate(code, back = false, confirmed = false) {
   if (!confirmed && !confirmChildSettingsExit(code)) return false;
+  if (state.childTour) {
+    if (code === "K1" || !isChildScreen(code)) restoreChildTour();
+    else {
+      const step = childTourSteps.findIndex(({ code: screen }) => screen === code);
+      if (step !== -1) state.childTour.step = step;
+    }
+  }
   stopReadAloud();
   if (state.childLoggedIn && code.startsWith("P") && !state.parentLoggedIn) state.guardianReturn = true;
   if (code.startsWith("K") && code !== "K1" && !state.childLoggedIn) code = "K1";
@@ -632,7 +640,8 @@ function navigate(code, back = false, confirmed = false) {
 }
 
 function focusScreenHeading() {
-  const heading = app.querySelector(".phone .screen-title");
+  const tourStep = state.childTour && childTourSteps[state.childTour.step];
+  const heading = app.querySelector(tourStep?.code === state.current ? ".child-tour-guide h2" : ".phone .screen-title");
   if (!heading) return;
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
@@ -824,10 +833,11 @@ function childNav(active) {
 function phoneShell(content, nav = "", child = false, actions = "") {
   const version = child ? selectedVersion() || "junior" : "";
   const colour = child && childColours.some(([key]) => key === activeChild()?.colour) ? activeChild().colour : "";
+  const ribbon = `<div class="demo-ribbon">Demo: not real money${child ? ` · ${versionLabel(version)}` : ""}</div>`;
   return `
     <div>
       <div class="phone ${child ? `child-mode version-${version}` : ""}${colour ? ` child-colour-${colour}` : ""}">
-        ${child ? `<div class="demo-ribbon">Demo: not real money · ${versionLabel(version)}</div>` : `<div class="demo-ribbon">Demo: not real money</div>`}
+        ${child && state.childTour ? `<div class="child-tour-header">${ribbon}${childTourGuide(version)}</div>` : ribbon}
         ${["P0", "P3", "K2"].includes(state.current) ? "" : `<div class="app-back-row${version === "junior" ? " junior-screen-tools" : ""}">
           <button class="app-back-button" type="button" data-action="app-back" aria-label="Back" title="Back">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
@@ -1829,8 +1839,8 @@ function K1() {
           <summary class="pin-help">Forgot PIN?</summary>
           <p>Ask your guardian to reset your PIN in <strong>Settings → Reset a child’s PIN</strong>.</p>
             <button class="pin-help" type="button" data-go="P1">I’m a guardian</button>
-         </details>` : ""}
-         ${state.children.length ? `<details class="pin-help-details child-invite-panel" ${state.inviteError ? "open" : ""}>
+          </details>` : ""}
+          ${state.children.length ? `<details class="pin-help-details child-invite-panel" ${state.inviteError ? "open" : ""}>
            <summary class="pin-help">First time? Use a demo invite</summary>
            <p class="small-copy">Use the one-time code your guardian created. If you already have a profile on this device, close this section to sign in with your PIN.</p>
            <form id="child-invite" class="stack" data-child-invite autocomplete="off">
@@ -1838,7 +1848,9 @@ function K1() {
              <label><span class="label">Your 4-digit PIN</span><input class="input" name="invitePin" autocomplete="off" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
              ${state.inviteError ? `<p class="status danger" role="alert">${escapeHtml(state.inviteError)}</p>` : ""}
            </form>
-         </details>` : ""}
+          </details>` : ""}
+          <button class="button outline full child-tour-entry" type="button" data-action="choose-child-tour" aria-haspopup="dialog">Just exploring? Take a tour</button>
+          ${childTourPicker()}
     </section>`,
     "",
     false,
@@ -1861,6 +1873,76 @@ function jarCard(key, icon, name) {
     </button>`;
 }
 
+const childTourVersions = [
+  ["junior", "🦁", "Ages 6–8"],
+  ["coincub", "🐘", "Ages 9–12"],
+  ["roar", "🦒", "Ages 13–17"]
+];
+
+const childTourSteps = [
+  { code: "K2", title: "Home", text: "Tap a jar to see what it’s for and what’s inside." },
+  { code: "K3", title: "Earn", text: "Try “I did it!” to see how a job goes to a guardian for review." },
+  { code: "K4", title: "Goals", text: "See how close you are to your goal. Try putting some demo money toward it." },
+  { code: "K9", title: "Play", text: "Try a game or read a money tip. Games don’t change your jar balances." }
+];
+
+function childTourPicker() {
+  return `<dialog class="demo-dialog child-tour-picker" aria-labelledby="child-tour-title">
+    <h2 id="child-tour-title">Take a CoinCub tour</h2>
+    <p>Pick a version to try with a sample profile. No PIN or invite code needed. Anything you do in the tour stays separate from your family’s profiles.</p>
+    <div class="stack">
+      ${childTourVersions.map(([version, icon, ages]) => `<button class="button outline full" type="button" data-child-tour-version="${version}">
+        <span aria-hidden="true">${icon}</span> ${versionLabel(version)} · ${ages}
+      </button>`).join("")}
+    </div>
+    <form method="dialog"><button class="pin-help" type="submit">Back to sign in</button></form>
+  </dialog>`;
+}
+
+function childTourGuide(version) {
+  const { step } = state.childTour;
+  const entry = childTourSteps[step];
+  const next = childTourSteps[step + 1];
+  return `<section class="child-tour-guide" aria-labelledby="child-tour-step">
+    <h2 id="child-tour-step" tabindex="-1">${versionLabel(version)} tour · ${step + 1} of ${childTourSteps.length}: ${entry.title}</h2>
+    <p>${entry.text}</p>
+    <div class="row between">
+      <button class="button small" type="button" data-action="next-child-tour">${next ? `Next: ${next.title}` : "Finish tour"}</button>
+      <button class="pin-help" type="button" data-action="exit-child-tour">Exit tour</button>
+    </div>
+  </section>`;
+}
+
+function startChildTour(version) {
+  state.childTour = { family: familySnapshot(), temporary: state.temporaryDemo, selectedChild: state.selectedChild, step: 0 };
+  startTemporaryDemo();
+  const sample = state.children.find((child) => versionForChild(child) === version);
+  selectChild(sample.name);
+  sample.activated = true;
+  if (version !== "junior") {
+    sample.tasks.push({ id: "tour-task", icon: "🧹", title: version === "roar" ? "Help with the weekly shop" : "Help tidy the kitchen", reward: 50, jar: "save", status: "Assigned" });
+    sample.goal.saved = Math.min(sample.jars.wishlist, sample.goal.target);
+  }
+  state.parentLoggedIn = false;
+  state.childLoggedIn = true;
+  state.firstChildWelcome = false;
+  state.gameIndex = undefined;
+  state.requestDraft = null;
+  state.requestId = "";
+  navigate("K2");
+}
+
+function restoreChildTour() {
+  const { family, temporary, selectedChild } = state.childTour;
+  state.childTour = null;
+  state.temporaryDemo = temporary;
+  restoreFamily(family);
+  state.selectedChild = selectedChild;
+  selectChild(selectedChild);
+  state.parentLoggedIn = false;
+  state.childLoggedIn = false;
+}
+
 function listenButton() {
   return "speechSynthesis" in window && "SpeechSynthesisUtterance" in window
     ? `<button type="button" class="listen-button" data-action="read-screen" aria-label="Listen" title="Listen" aria-pressed="false">🔊</button>`
@@ -1870,9 +1952,10 @@ function listenButton() {
 function childHomeOptions(readAloud = false) {
   return `<div class="child-home-options">
     ${readAloud ? listenButton() : ""}
+    ${state.childTour ? "" : `
     <details class="child-home-menu"><summary aria-label="More options">⋯</summary>
       <div><button type="button" data-action="ask-guardian-help">Ask your guardian for help</button><button type="button" data-go="P1">Guardian mode</button><button type="button" data-action="child-logout">Sign out</button></div>
-    </details>
+    </details>`}
   </div>`;
 }
 
@@ -2303,7 +2386,7 @@ function startGuidedPreview() {
         <h2>How to review</h2>
         <ol class="review-steps">
           <li><strong>Guardian:</strong> Choose <strong>Create account</strong> or tap <strong>Just exploring?</strong> to use the demo family. Then explore profiles, money, tasks and approvals.</li>
-          <li><strong>Child:</strong> Choose an avatar and enter that child’s PIN. The experience adapts to the child’s age.</li>
+          <li><strong>Child:</strong> Choose an avatar and enter that child’s PIN, or tap <strong>Just exploring? Take a tour</strong> to try any age group.</li>
           <li><strong>Try an approval:</strong> Make a request as the child, then return to the guardian inbox to approve it.</li>
         </ol>
         <p class="panel-copy">Sample PINs: Guardian <strong>1234</strong> · Amani <strong>1111</strong> · Baraka <strong>2222</strong> · Nia <strong>3333</strong>.</p>
@@ -2421,6 +2504,7 @@ function startTemporaryDemo() {
 
 function navigateReviewScreen(code) {
   if (!confirmChildSettingsExit(code)) return;
+  if (state.childTour) restoreChildTour();
   if (["P0", "P1", "K1"].includes(code)) {
     if (code === "P1") state.childLoggedIn = false;
     navigate(code, false, true);
@@ -2549,6 +2633,7 @@ function readJuniorScreen(button) {
     copy.querySelectorAll("select, [inert], [aria-hidden='true'], details:not([open]) > :not(summary)").forEach((element) => element.remove());
     narration = [copy.textContent.replace(/\s+/g, " ").trim(), ...selectedChoices, actions].filter(Boolean).join(". ");
   }
+  if (state.childTour) narration = `${childTourSteps[state.childTour.step].text} ${narration}`;
   const synth = window.speechSynthesis;
   const voices = synth.getVoices();
   const english = voices.filter((voice) => /^en\b/i.test(voice.lang));
@@ -2678,6 +2763,11 @@ app.addEventListener("error", (event) => {
 
 app.addEventListener("click", (event) => {
   const control = event.target.closest("button");
+  if (control?.hasAttribute("data-child-tour-version") && state.current === "K1") {
+    const version = control.dataset.childTourVersion;
+    if (childTourVersions.some(([key]) => key === version)) startChildTour(version);
+    return;
+  }
   if (control?.hasAttribute("data-identity-step") && state.parentLoggedIn && state.current === "P10") {
     state.previewIdentityStatus = control.dataset.identityStep;
     state.identityPage = state.previewIdentityStatus === "In progress" ? "details" : "";
@@ -2843,6 +2933,16 @@ app.addEventListener("click", (event) => {
 
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (!action) return;
+  if (action === "choose-child-tour" && state.current === "K1") {
+    app.querySelector(".child-tour-picker").showModal();
+    return;
+  }
+  if (state.childTour && ["next-child-tour", "exit-child-tour"].includes(action)) {
+    const next = action === "next-child-tour" && childTourSteps[state.childTour.step + 1];
+    navigate(next ? next.code : "K1");
+    if (!next) app.querySelector(".child-tour-entry").focus();
+    return;
+  }
   if (action === "open-discovery") {
     app.querySelector("#coincub-discovery")?.showModal();
     return;

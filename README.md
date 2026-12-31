@@ -25,6 +25,7 @@ No package installation is required.
 
 - Guardian welcome, local profile setup, identity/product overview, and family dashboard.
 - Junior, CoinCub and Roar experiences with shared-device activation, PIN checks and Home / Earn / Goals / Play.
+- From Child sign in, select **Just exploring? Take a tour** to try any age group without a PIN or invite. Tour activity is discarded on exit.
 - Per-child demo jars, top-ups, transaction history, goals, allowances and task assignments.
 - One guardian inbox for spending, jar moves, offline giving, sibling transfers, goal contributions and task reviews.
 - Five task templates, including KSh 0 tasks; six play-money mini-games; 18 tips per version.
