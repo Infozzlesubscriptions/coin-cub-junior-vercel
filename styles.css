@@ -3934,6 +3934,7 @@ label.pin-reset-profile { cursor: pointer; }
 .picture-choices img { width: 58px; height: 58px; object-fit: contain; }
 .goal-picture { display: block; font-size: clamp(3rem, 14vw, 6rem); line-height: 1.12; }
 .tip-topic-picture { font-size: clamp(2.5rem, 9vw, 4rem); }
+.tip-change-coins { display: block; width: 92%; height: 92%; }
 
 .phone.version-junior :is(.button, .app-back-button, .listen-button, .child-home-menu > summary) { min-height: 56px; }
 .phone.version-junior :is(.app-back-button, .listen-button, .child-home-menu > summary) { min-width: 56px; }
@@ -3951,9 +3952,24 @@ label.pin-reset-profile { cursor: pointer; }
 .child-colour-peach { --welcome-tint: #ffe0c9; }
 .phone.child-mode[class*="child-colour-"] .screen { background-color: var(--welcome-tint); }
 
-.phone.version-roar .older-child-header .cub-hero { min-height: 124px; padding-block: 18px; }
-.version-roar .older-child-header .cub-character { width: 82px; height: 82px; transform: translate(-18px, 8px); }
-.version-roar .older-child-header .cub-character img { max-width: 100%; max-height: 100%; }
+.phone.version-roar .older-child-header .cub-hero { min-height: 124px; padding-block: 43px 10px; }
+.version-roar .older-child-header .cub-character {
+  width: 82px;
+  height: 82px;
+  align-self: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 6px;
+  transform: none;
+}
+.version-roar .older-child-header .cub-character img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-position: center;
+  filter: none;
+  transform: none;
+}
 .version-roar .older-child-header .cub-message { font-size: 0.875rem; }
 
 @media (max-width: 390px) and (max-height: 640px) {

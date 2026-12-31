@@ -410,7 +410,7 @@ const additionalTips = {
     ["Know your coins", "Kenyan coins include KSh 1, 5, 10 and 20."],
     ["Know your notes", "Look for KSh 50, 100, 200, 500 and 1,000 notes."],
     ["Waiting can help", "Save now for something bigger later."],
-    ["Count your change", "At the shop, check what money you get back."],
+    ["Count your change", "A snack costs KSh 15. If you pay KSh 20, check that you get KSh 5 back."],
     ["Money is earned", "People work to earn money. Some jobs at home earn money too."],
     ["Your PIN is secret", "Only your guardian may help you with your PIN."],
     ["Look before you buy", "The same thing can cost less at another shop."],
@@ -616,7 +616,10 @@ function navigate(code, back = false, confirmed = false) {
   if (code !== "K7") state.showRecipientHelp = false;
   if (code !== "P3") state.childSettingsNotice = "";
   if (code !== "P9") state.inboxNotice = "";
-  if (code !== "P10") state.onboardingPreview = "";
+  if (code !== "P10") {
+    state.onboardingPreview = "";
+    state.identityPage = "";
+  }
   state.current = code;
   state.previewMode = isChildScreen(code) ? "child" : "parent";
   state.openSelect = null;
@@ -626,7 +629,10 @@ function navigate(code, back = false, confirmed = false) {
 }
 
 function goBack() {
-  if (state.current === "P10" && state.onboardingPreview) {
+  if (state.current === "P10" && state.identityPage) {
+    state.identityPage = state.identityPage === "documents" ? "details" : "";
+    render();
+  } else if (state.current === "P10" && state.onboardingPreview) {
     state.onboardingPreview = "";
     render();
   } else if (state.current === "P4" && state.paymentState !== "idle" && state.paymentState !== "loading") {
@@ -824,7 +830,7 @@ function phoneShell(content, nav = "", child = false, actions = "") {
       </div>
       <p class="phone-caption">
         Interactive design concept only. Original CoinCub animal concepts and the supplied
-        CoinCub Junior logo are shown here.
+         CoinCub logo are shown here.
       </p>
     </div>`;
 }
@@ -834,7 +840,7 @@ function P0() {
     <section class="screen role-welcome">
       <div class="welcome-intro">
         <img class="app-logo welcome-logo" src="assets/coincub-logo-transparent.png" alt="" />
-        <h2 class="screen-title">Welcome to CoinCub Junior</h2>
+         <h2 class="screen-title">Welcome to CoinCub</h2>
         <p class="screen-subtitle">Money learning for ages 6–17</p>
       </div>
       <div class="role-choices">
@@ -875,7 +881,7 @@ function P1() {
   const isUnlock = state.authMode === "unlock";
   return phoneShell(`
     <section class="screen guardian-auth-screen">
-      <img class="app-logo welcome-logo" src="assets/coincub-logo-transparent.png" alt="CoinCub Junior logo" />
+      <img class="app-logo welcome-logo" src="assets/coincub-logo-transparent.png" alt="CoinCub logo" />
       <h2 class="screen-title">${isUnlock ? "Guardian mode" : "Guardian sign in"}</h2>
       <p class="screen-subtitle">${isUnlock ? "Enter your guardian PIN to return." :
         `New to CoinCub? <button class="pin-help" type="button" data-action="auth-mode">Create account</button>`}</p>
@@ -1281,14 +1287,15 @@ function K11() {
 
 function P10() {
   if (state.onboardingPreview === "identity") {
+    if (state.identityPage) return identityReviewScreen(state.identityPage);
     const outcomes = {
       "Not started": "Start by checking the provider’s requirements.",
-      "In progress": "Finish the sample identity and document checklist.",
+      "In progress": "Finish reviewing the sample identity details and documents.",
       "Submitted": "Your sample information has been submitted.",
       "Pending review": "The provider would review your information and notify you of the decision.",
       "Approved": "In this sample, the provider verified your identity. You can review the product choices.",
       "Rejected": "The provider couldn’t verify the sample details. Check the information or contact support.",
-      "More information needed": "Review the provider’s request and supply the missing evidence.",
+      "More information needed": "The sample provider could not verify the address. Review an example of the missing proof of address.",
       "Expired": "Start a fresh verification with the provider."
     };
     const status = state.previewIdentityStatus || "Not started";
@@ -1305,12 +1312,8 @@ function P10() {
       </select></label>
       <div class="card stack" role="status"><strong>${status}</strong><span>${outcomes[status]}</span></div>
       ${["Not started", "Rejected", "Expired"].includes(status) ? `<button class="button outline" data-identity-step="In progress">Start sample verification</button>` : ""}
-      ${["In progress", "More information needed"].includes(status) ? `<form class="card stack" data-identity-checklist>
-        <strong>Sample evidence checklist</strong>
-        <label class="row"><input type="checkbox" required> Review mock contact and identity details</label>
-        <label class="row"><input type="checkbox" required> Review mock identity and guardianship evidence</label>
-        <button class="button">Submit sample verification</button>
-      </form>` : ""}
+      ${status === "In progress" ? `<button class="button outline" data-identity-page="details">Continue sample verification</button>` : ""}
+      ${status === "More information needed" ? `<button class="button outline" data-identity-page="missing">Review missing proof of address</button>` : ""}
       ${status === "Submitted" ? `<button class="button outline" data-identity-step="Pending review">See pending review</button>` : ""}
     </section>`, "", false, `<button class="button full" data-onboarding-preview="product">Compare sample products</button>`);
   }
@@ -1354,6 +1357,36 @@ function P10() {
       <button class="button outline" data-onboarding-preview="product">Compare sample products</button></div>
     <button class="button" data-go="P2">4 · Add a demo child</button>
   </section>`);
+}
+
+function identityReviewScreen(page) {
+  const help = `<p class="status info">Fictional examples for this walkthrough. No personal details or documents are collected or sent.</p>`;
+  if (page === "details") {
+    return phoneShell(`<section class="screen stack">
+      <h2 class="screen-title">Review sample identity details</h2>
+      <p class="screen-subtitle">Step 1 of 2 · Identity and address</p>${help}
+      <dl class="card funding-summary">
+        <div><dt>Legal name</dt><dd>Sample Guardian</dd></div>
+        <div><dt>Date of birth</dt><dd>15 January 1990</dd></div>
+        <div><dt>Mobile</dt><dd>+254 7•• ••• •••</dd></div>
+        <div><dt>Residential address</dt><dd>Example Estate, Nairobi, Kenya</dd></div>
+      </dl>
+    </section>`, "", false, `<button class="button full" data-identity-page="documents">Review sample documents</button>`);
+  }
+  const missing = page === "missing";
+  return phoneShell(`<section class="screen stack">
+    <h2 class="screen-title">${missing ? "Review missing proof of address" : "Review sample documents"}</h2>
+    <p class="screen-subtitle">${missing ? "More information needed" : "Step 2 of 2 · Supporting evidence"}</p>${help}
+    <form id="sample-identity-evidence" class="stack" data-identity-evidence="${missing ? "missing" : "documents"}">
+      ${missing ? `<div class="card stack"><strong>Proof of address · requested</strong>
+        <p>The supplied address could not be verified. The sample replacement shows the guardian’s name and residential address on a recent utility statement.</p>
+        <dl class="funding-summary"><div><dt>Document</dt><dd>Sample utility statement</dd></div><div><dt>Name</dt><dd>Sample Guardian</dd></div><div><dt>Address</dt><dd>Example Estate, Nairobi, Kenya</dd></div></dl>
+      </div>` : `<div class="card stack"><strong>Identity document · sample</strong>
+        <dl class="funding-summary"><div><dt>Type</dt><dd>Kenyan national ID</dd></div><div><dt>Reference</dt><dd>DEMO-ID · Not valid</dd></div><div><dt>Name on document</dt><dd>Sample Guardian</dd></div></dl>
+      </div><div class="card stack"><strong>Guardianship evidence · sample</strong><p>Sample proof of guardianship for the provider to review. No document has been uploaded.</p></div>`}
+      <label class="row"><input type="checkbox" required> I’ve reviewed the sample evidence.</label>
+    </form>
+  </section>`, "", false, `<button class="button full" form="sample-identity-evidence" type="submit">${missing ? "Submit sample replacement" : "Submit sample verification"}</button>`);
 }
 
 function P9() {
@@ -1556,7 +1589,7 @@ function childMoneySettings(child) {
     <fieldset class="card stack"><legend>Allowance</legend>
     <label><span class="label">Allowance (KSh)</span><input class="input" name="allowance" type="number" min="0" value="${child.allowance.amount}" required></label>
     <label><span class="label">Frequency</span><select class="input" name="frequency">${["Weekly", "Monthly"].map((value) => `<option ${value === child.allowance.frequency ? "selected" : ""}>${value}</option>`).join("")}</select></label>
-    <label><span class="label">Payment day</span><select class="input" name="day">${allowanceDays.map((value) => `<option ${value === child.allowance.day ? "selected" : ""}>${value}</option>`).join("")}</select></label>
+    <label><span class="label">Repeats on</span><select class="input" name="day">${allowanceDays.map((value) => `<option value="${value}" ${value === child.allowance.day ? "selected" : ""}>${allowanceRecurrence(child.allowance.frequency, value)}</option>`).join("")}</select></label>
     <p class="small-copy muted" data-next-allowance>${nextAllowanceLabel(child.allowance)}</p>
     <button class="button outline" value="run">Save and run demo allowance</button>
     </fieldset>
@@ -1575,9 +1608,14 @@ function childMoneySettings(child) {
 
 const allowanceDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+function allowanceRecurrence(frequency, day) {
+  const weekday = allowanceDays.includes(day) ? day : "Friday";
+  return frequency === "Monthly" ? `First ${weekday} of every month` : `Every ${weekday}`;
+}
+
 function nextAllowanceLabel({ amount, frequency, day }, today = new Date()) {
   if (!(Number(amount) > 0)) return "No allowance scheduled.";
-  const weekday = (allowanceDays.indexOf(day) + 1) % 7;
+  const weekday = (allowanceDays.indexOf(allowanceDays.includes(day) ? day : "Friday") + 1) % 7;
   const next = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (frequency === "Monthly") {
     next.setDate(1);
@@ -1587,7 +1625,7 @@ function nextAllowanceLabel({ amount, frequency, day }, today = new Date()) {
       next.setDate(1 + (weekday - next.getDay() + 7) % 7);
     }
   } else next.setDate(next.getDate() + (weekday - next.getDay() + 7) % 7);
-  return `Next scheduled date: ${next.toLocaleDateString("en-KE", { dateStyle: "long" })}. Demo payments run manually.`;
+  return `${allowanceRecurrence(frequency, day)}. Next scheduled date: ${next.toLocaleDateString("en-KE", { dateStyle: "long" })}. Demo payments run manually.`;
 }
 
 function hasUnsavedChildSettings() {
@@ -1618,6 +1656,7 @@ function refreshAllowanceDate() {
   const form = app.querySelector("[data-child-settings]");
   if (!form) return;
   const { allowance, frequency, day } = form.elements;
+  for (const option of day.options) option.textContent = allowanceRecurrence(frequency.value, option.value);
   form.querySelector("[data-next-allowance]").textContent = nextAllowanceLabel({
     amount: allowance.value, frequency: frequency.value, day: day.value
   });
@@ -1753,7 +1792,7 @@ function P8() {
 function K1() {
   return phoneShell(
     `<section class="screen child-login-screen">
-       <img class="app-logo welcome-logo" src="assets/coincub-logo-transparent.png" alt="CoinCub Junior logo" />
+       <img class="app-logo welcome-logo" src="assets/coincub-logo-transparent.png" alt="CoinCub logo" />
        <h2 class="screen-title">Child sign in</h2>
        <p class="screen-subtitle">Join your family on this device. Pick your animal and enter the PIN your guardian gave you.</p>
        <form id="child-pin-sign-in" class="stack" data-child-login>
@@ -2056,7 +2095,7 @@ function monthlySaving(goal, today = new Date()) {
   return Math.ceil((goal.target - goal.saved) / months);
 }
 
-const juniorTipPictures = ["🛒", "🪙", "💵", "⏳", "🛍️", "🧹", "🔒", "🏷️", "🙋", "🧸", "🪙", "🖼️", "📱"];
+const juniorTipPictures = ["🛒", "🪙", "💵", "⏳", "change-coins", "🧹", "🔒", "🏷️", "🙋", "🧸", "🪙", "🖼️", "📱"];
 const juniorTipAnswers = { "Reach a goal": "🎯", "Spend faster": "🛒", Yes: "👍", No: "✋", Need: "👟", Want: "🎁",
   "They do": "🌱", Never: "✋", Others: "🤝", Nobody: "✋" };
 
@@ -2065,7 +2104,7 @@ function tipPage(tip, active, picture) {
   const retry = Boolean(tip.correct && answer !== tip.correct);
   const retryMessage = "Try the other choice.";
   return `<div class="tip-page"${active ? "" : " inert"}>
-    ${picture ? `<span class="tip-illustration tip-topic-picture" aria-hidden="true">${picture}</span>` : ""}
+    ${picture ? `<span class="tip-illustration tip-topic-picture" aria-hidden="true">${picture === "change-coins" ? changeCoinsIllustration() : picture}</span>` : ""}
     <h3>${tip.title}</h3>
     <p>${tip.text}</p>
     ${tip.question ? `<strong>${tip.question}</strong>
@@ -2077,6 +2116,21 @@ function tipPage(tip, active, picture) {
         <span role="status">${answer ? (retry ? retryMessage : "Good thinking!") : ""}</span>
       </div>` : ""}
   </div>`;
+}
+
+function changeCoinsIllustration() {
+  return `<svg class="tip-change-coins" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+    <polygon points="27,19 68,19 77,36 68,52 27,52 19,44 19,27" fill="#fff6dc" stroke="#875715" stroke-width="2"/>
+    <circle cx="26" cy="35.5" r="2" fill="#875715"/>
+    <text x="49" y="40" text-anchor="middle" fill="#3b260f" font-size="13" font-weight="800">15</text>
+    <circle cx="22" cy="64" r="15" fill="#ffd36c" stroke="#875715" stroke-width="2"/>
+    <text x="22" y="68.5" text-anchor="middle" fill="#3b260f" font-size="13" font-weight="800">20</text>
+    <path d="M41 64h13m-5-5 5 5-5 5" fill="none" stroke="#08786f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="73" cy="64" r="14" fill="#d8f2ea" stroke="#08786f" stroke-width="2"/>
+    <text x="73" y="68.5" text-anchor="middle" fill="#07564f" font-size="13" font-weight="800">5</text>
+    <text x="22" y="89" text-anchor="middle" fill="#3b260f" font-size="9">Pay</text>
+    <text x="73" y="89" text-anchor="middle" fill="#07564f" font-size="9">Change</text>
+  </svg>`;
 }
 
 function requestAmount(tapOnly, options, limit = Infinity) {
@@ -2231,7 +2285,7 @@ function startGuidedPreview() {
       <aside class="prototype-panel review-guide" aria-label="Client flow guide">
         <div class="brand-lockup">
           <img class="app-logo sidebar-logo" src="assets/coincub-logo-transparent.png" alt="" />
-          <div><h1>CoinCub Junior</h1><p>Client flow guide</p></div>
+           <div><h1>CoinCub</h1><p>Client flow guide</p></div>
         </div>
         <div class="mode-note"><strong>Demo only.</strong> Use invented details and demo money.</div>
         <h2>How to review</h2>
@@ -2414,8 +2468,8 @@ function render() {
     <div class="prototype-layout ${review ? "" : "customer-preview"}">
       <aside class="prototype-panel">
         <div class="brand-lockup">
-          <img class="app-logo sidebar-logo" src="assets/coincub-logo-transparent.png" alt="CoinCub Junior logo" />
-          <div><h1>CoinCub Junior</h1><p>Local visual prototype</p></div>
+           <img class="app-logo sidebar-logo" src="assets/coincub-logo-transparent.png" alt="" />
+           <div><h1>CoinCub</h1><p>Local visual prototype</p></div>
         </div>
         <p class="panel-kicker">Prototype 1 · Design preview</p>
         <h2>Learn money skills through colourful jars.</h2>
@@ -2613,11 +2667,18 @@ app.addEventListener("click", (event) => {
   const control = event.target.closest("button");
   if (control?.hasAttribute("data-identity-step") && state.parentLoggedIn && state.current === "P10") {
     state.previewIdentityStatus = control.dataset.identityStep;
+    state.identityPage = state.previewIdentityStatus === "In progress" ? "details" : "";
+    render();
+    return;
+  }
+  if (control?.hasAttribute("data-identity-page") && state.parentLoggedIn && state.current === "P10") {
+    state.identityPage = control.dataset.identityPage;
     render();
     return;
   }
   if (control?.hasAttribute("data-onboarding-preview") && state.current === "P10" && state.parentLoggedIn) {
     state.onboardingPreview = control.dataset.onboardingPreview;
+    state.identityPage = "";
     state.reviewSampleProduct = false;
     render();
     return;
@@ -3057,10 +3118,11 @@ app.addEventListener("click", (event) => {
 
 app.addEventListener("submit", (event) => {
   const form = event.target;
-  if (form.matches("[data-identity-checklist]")) {
+  if (form.matches("[data-identity-evidence]")) {
     event.preventDefault();
     if (state.parentLoggedIn && state.current === "P10") {
-      state.previewIdentityStatus = "Submitted";
+      state.previewIdentityStatus = form.dataset.identityEvidence === "missing" ? "Pending review" : "Submitted";
+      state.identityPage = "";
       render();
     }
     return;
@@ -3478,6 +3540,7 @@ app.addEventListener("submit", (event) => {
 });
 
 app.addEventListener("change", (event) => {
+  if (event.target.form?.matches("[data-child-settings]") && event.target.matches("select")) refreshAllowanceDate();
   if (event.target.name === "childProviderStatus" && state.parentLoggedIn && Object.hasOwn(childProviderStates, event.target.value)) {
     activeChild().providerStatus = event.target.value;
     render();
@@ -3499,7 +3562,10 @@ app.addEventListener("change", (event) => {
   if (event.target.name === "fundingMethod") state.paymentMethod = event.target.value;
   if (["previewIdentityStatus", "previewModel", "previewProduct"].includes(event.target.name)) {
     const { name, value } = event.target;
-    if (name === "previewIdentityStatus") state.previewIdentityStatus = value;
+    if (name === "previewIdentityStatus") {
+      state.previewIdentityStatus = value;
+      state.identityPage = "";
+    }
     if (name === "previewModel") state.previewBank = value === "bank";
     if (name === "previewProduct") state.previewSharia = value === "sharia";
     render();
@@ -3522,7 +3588,7 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("input", (event) => {
-  if (event.target.form?.matches("[data-child-settings]") && ["allowance", "frequency", "day"].includes(event.target.name)) refreshAllowanceDate();
+  if (event.target.form?.matches("[data-child-settings]") && event.target.name === "allowance") refreshAllowanceDate();
   if (event.target.form?.matches("[data-child-form]")) {
     if (event.target.name === "childName") state.childDraft.name = event.target.value;
     if (event.target.name === "childPin") state.childDraft.pin = event.target.value;
