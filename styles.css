@@ -33,8 +33,8 @@
 :root {
   --navy: #16213d;
   --navy-2: #24304d;
-  --teal: #0b9f94;
-  --teal-dark: #08786f;
+  --teal: #087c73;
+  --teal-dark: #06665e;
   --mint: #a9e3d3;
   --mint-soft: #d8f2ea;
   --coral-soft: #ffd9dc;
@@ -45,7 +45,7 @@
   --gold-soft: #d2f3e9;
   --cream: var(--page);
   --ink: var(--navy);
-  --muted: #71798d;
+  --muted: #586277;
   --parent-bg: var(--page);
   --white: #ffffff;
   --spend: #ff8490;
@@ -248,7 +248,7 @@ button {
 }
 
 .screen-link.active {
-  color: var(--navy);
+  color: var(--white);
   background: var(--gold);
   font-weight: 800;
 }
@@ -671,7 +671,7 @@ button {
 }
 
 .positive {
-  color: #23853a;
+  color: #176c35;
   font-weight: 800;
 }
 
@@ -2276,7 +2276,7 @@ body {
 .bottom-nav,
 .child-mode .bottom-nav {
   border-color: #dfe5f0;
-  color: #7c8598;
+  color: var(--muted);
   background: var(--white);
   box-shadow:
     0 6px 0 rgba(22, 33, 61, 0.1),
@@ -3907,7 +3907,17 @@ label.pin-reset-profile { cursor: pointer; }
   text-align: start;
 }
 .demo-dialog::backdrop { background: rgba(22, 33, 61, 0.55); }
+.child-money-settings fieldset { grid-template-columns: minmax(0, 1fr); }
 .child-money-settings fieldset > legend { font-weight: 800; }
+.child-money-settings :is(input, select) { min-width: 0; }
+
+[data-task-form] input[name="child"] {
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+}
+
+[data-task-form] fieldset .row { min-height: 40px; }
 
 .picture-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .picture-choices label {

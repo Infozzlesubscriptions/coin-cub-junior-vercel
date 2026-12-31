@@ -625,7 +625,15 @@ function navigate(code, back = false, confirmed = false) {
   state.openSelect = null;
   state.mobileMenuOpen = false;
   render();
+  if (!confirmed) focusScreenHeading();
   return true;
+}
+
+function focusScreenHeading() {
+  const heading = app.querySelector(".phone .screen-title");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
 }
 
 function goBack() {
@@ -783,7 +791,7 @@ function parentNav(active) {
       ${nav
         .map(
           ([key, icon, label, target]) => `
-            <button class="nav-button ${active === key ? "active" : ""}" data-go="${target}">
+            <button class="nav-button ${active === key ? "active" : ""}" data-go="${target}"${active === key ? ' aria-current="page"' : ""}>
               <span aria-hidden="true">${icon}</span><span>${label}</span>
             </button>`
         )
@@ -803,7 +811,7 @@ function childNav(active) {
       ${nav
         .map(
           ([key, icon, label, target]) => `
-            <button class="nav-button ${active === key ? "active" : ""}" data-go="${target}">
+            <button class="nav-button ${active === key ? "active" : ""}" data-go="${target}"${active === key ? ' aria-current="page"' : ""}>
               <span aria-hidden="true">${icon}</span><span>${label}</span>
             </button>`
         )
@@ -914,6 +922,7 @@ function showGuardianSignupStep(step) {
     try { sessionStorage.setItem(signupDraftKey, JSON.stringify({ step, draft: state.guardianSignup })); } catch { /* Optional in-browser resume. */ }
   }
   render();
+  focusScreenHeading();
 }
 
 function clearSignupDraft() {
@@ -930,6 +939,7 @@ function resumeSignupDraft() {
       state.authMode = saved.step;
       state.authError = "";
       render();
+      focusScreenHeading();
       return;
     }
   } catch { /* Invalid or unavailable draft. */ }
@@ -2669,11 +2679,13 @@ app.addEventListener("click", (event) => {
     state.previewIdentityStatus = control.dataset.identityStep;
     state.identityPage = state.previewIdentityStatus === "In progress" ? "details" : "";
     render();
+    focusScreenHeading();
     return;
   }
   if (control?.hasAttribute("data-identity-page") && state.parentLoggedIn && state.current === "P10") {
     state.identityPage = control.dataset.identityPage;
     render();
+    focusScreenHeading();
     return;
   }
   if (control?.hasAttribute("data-onboarding-preview") && state.current === "P10" && state.parentLoggedIn) {
@@ -2681,6 +2693,7 @@ app.addEventListener("click", (event) => {
     state.identityPage = "";
     state.reviewSampleProduct = false;
     render();
+    focusScreenHeading();
     return;
   }
   if (control?.hasAttribute("data-dismiss-version") && state.parentLoggedIn) {

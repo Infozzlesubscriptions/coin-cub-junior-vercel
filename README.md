@@ -47,8 +47,8 @@ On a desktop browser, the preview opens with a left-hand flow guide and Android,
 
 The client-selected palette is applied to guardian and child screens:
 
-- Primary teal `#0B9F94`
-- Dark teal `#08786F`
+- Primary teal `#087C73`
+- Dark teal `#06665E`
 - Mint `#A9E3D3`
 - Warm yellow `#FFCC6B`
 - Soft coral `#FFD9DC`
