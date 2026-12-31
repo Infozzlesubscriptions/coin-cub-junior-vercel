@@ -161,7 +161,8 @@ const state = {
 };
 
 function avatarForChild(name = state.selectedChild) {
-  return avatars[state.children.find((child) => child.name === name)?.avatar || "lion"];
+  const animal = state.children.find((child) => child.name === name)?.avatar;
+  return Object.hasOwn(avatars, animal) ? avatars[animal] : avatars.lion;
 }
 
 function ageFromBirthday(birthday, today = new Date()) {
@@ -1813,7 +1814,7 @@ function K1() {
              return `<label class="profile-choice">
                <input type="radio" name="child" value="${escapeHtml(child.name)}"${checked ? " checked" : ""} />
                <span class="avatar character-avatar">
-                 <img src="${avatar.src}" data-avatar-fallback="${avatar.src.replace(/\.webp$/, ".png")}" alt="" />
+                  <img src="${avatar.src}" alt="" />
                </span>
                <strong class="profile-name">${escapeHtml(child.name)}</strong>
                <span class="profile-choice-check" aria-hidden="true">✓</span>
@@ -2667,10 +2668,11 @@ app.addEventListener("keydown", (event) => {
 
 app.addEventListener("error", (event) => {
   const image = event.target;
-  if (!(image instanceof HTMLImageElement) || !image.dataset.avatarFallback) return;
-  const fallback = image.dataset.avatarFallback;
-  delete image.dataset.avatarFallback;
-  image.src = fallback;
+  if (!(image instanceof HTMLImageElement)) return;
+  const source = image.getAttribute("src");
+  if (source && /^assets\/characters\/[a-z-]+\.webp$/.test(source)) {
+    image.src = source.replace(/\.webp$/, ".png");
+  }
 }, true);
 
 app.addEventListener("click", (event) => {
